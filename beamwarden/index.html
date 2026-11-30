@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050812">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Beamwarden</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{touch-action:manipulation}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#topBtns{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+#topBtns > *{min-width:44px;min-height:44px}
+body{background:#050812;font-family:"Avenir Next","Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#e8f3ff}
+.hidden{display:none!important}
+.overlay{display:flex;align-items:center;justify-content:center;z-index:10;box-sizing:border-box;background:rgba(3,6,16,.6)}
+.card{background:linear-gradient(#111c36,#0a1226);border:1px solid #ffd76a;border-radius:18px;padding:18px 22px;box-shadow:0 0 40px rgba(255,215,106,.25);max-width:520px;width:100%;box-sizing:border-box;text-align:center}
+.logo{font-size:clamp(40px,10vw,66px);font-weight:900;margin:0;letter-spacing:2px;color:#ffe7a0;text-shadow:0 0 18px #ffb84a,0 0 40px rgba(255,184,74,.6)}
+.sub{color:#a9c4ff;margin:6px 0 10px;font-size:15px}
+h2{margin:2px 0 8px;color:#ffd76a;font-size:26px}
+.how{text-align:left;font-size:14px;line-height:1.5;margin:8px auto;max-width:440px;padding-left:18px}
+.how b{color:#ffd76a}
+.btn{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:999px;padding:11px 26px;margin:6px 4px;background:linear-gradient(#ffe7a0,#ffb84a);color:#2a1a00;box-shadow:0 0 18px rgba(255,184,74,.5);cursor:pointer}
+.btn.alt{background:linear-gradient(#a9c4ff,#5b7fd6);color:#06102a;box-shadow:none}
+.lvls{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
+.lvls button{width:44px;height:44px;border-radius:10px;border:1px solid #ffd76a;background:#0b1430;color:#ffe7a0;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+.lvls button:disabled{opacity:.25;cursor:default}
+.small{font-size:13px;color:#8ea6d8}
+.big{font-size:36px;font-weight:900;color:#ffe7a0}
+#hud{position:fixed;z-index:4;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));background:rgba(8,14,32,.65);border:1px solid rgba(255,215,106,.35);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.45;min-width:170px;pointer-events:none}
+#hud b{color:#ffd76a}
+#ebar{height:7px;background:#223;border-radius:4px;overflow:hidden;margin-top:4px}#ebar div{height:100%;background:linear-gradient(90deg,#ffb84a,#ffe7a0);width:100%}
+#msg{position:fixed;z-index:4;left:0;right:0;top:22%;text-align:center;font-size:clamp(18px,4vw,28px);font-weight:800;color:#ffe7a0;text-shadow:0 0 12px #000,0 0 20px #ffb84a;pointer-events:none;transition:opacity .3s;padding:0 20px}
+#topBtns{display:flex;gap:8px;z-index:6}
+#topBtns button{width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,215,106,.5);background:rgba(8,14,32,.7);color:#ffe7a0;font-size:20px;cursor:pointer;padding:0}
+#focus{position:fixed;z-index:5;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;border:2px solid #ffe7a0;background:rgba(255,184,74,.3);color:#fff;font:800 15px "Trebuchet MS",sans-serif;display:none}
+body.touch #focus.on{display:block}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+</style>
+<script>
+/* iOS / touch hardening: audio unlock+resume, no zoom/scroll, safe-area insets, rotation resize */
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="flash"></div>
+<div id="hud" class="hidden"></div>
+<div id="msg"></div>
+<div id="topBtns"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<button id="focus">FOCUS</button>
+
+<div id="title" class="overlay"><div class="card">
+  <p class="logo">BEAMWARDEN</p>
+  <div class="sub">You keep the last lighthouse on a lonely asteroid. Sweep your beam across the dark to guide lost cargo ships home and burn down the meteors aimed at your tower.</div>
+  <ul class="how">
+    <li><b>Aim the beam:</b> move the mouse, or ← / → (A / D). On touch: drag anywhere.</li>
+    <li><b>Focus:</b> hold Space or the mouse button (or FOCUS). The beam narrows and burns hotter, but drains energy.</li>
+    <li>Ships in your light fly straight home. Ships left in the dark get confused, drift into rocks or fly off forever.</li>
+    <li>Hold the beam on meteors and pirates to burn them up. Guide enough ships home to clear each of the 10 levels.</li>
+    <li><b>P</b>/Esc pause · <b>M</b> mute</li>
+  </ul>
+  <button class="btn" id="bStart">Light the lamp</button>
+  <div class="small">Levels:</div><div class="lvls" id="lvls"></div>
+  <div class="small" id="hiT"></div>
+</div></div>
+<div id="lvlO" class="overlay hidden"><div class="card"><h2 id="lvH"></h2><div class="sub" id="lvT"></div><button class="btn" id="lvGo">Begin</button></div></div>
+<div id="pauseO" class="overlay hidden"><div class="card"><h2>Paused</h2><button class="btn" id="bRes">Resume</button><button class="btn alt" id="bQuit">Title</button></div></div>
+<div id="endO" class="overlay hidden"><div class="card"><h2 id="enH"></h2><div class="sub" id="enT"></div><div class="big" id="enS"></div><div class="small" id="enHi"></div>
+  <button class="btn" id="bNext">Next level</button><button class="btn alt" id="bTitle">Title</button></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const store = { get(k,d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+let hi = store.get('beamwarden_hi', 0), unlocked = store.get('beamwarden_unl', 1);
+const touchDev = matchMedia('(pointer:coarse)').matches; if (touchDev) document.body.classList.add('touch');
+const mobile = touchDev || Math.min(innerWidth, innerHeight) < 500;
+
+// ---------- audio ----------
+let AC = null, master = null, muted = store.get('beamwarden_mute', false), hum = null;
+function initAudio(){ if (AC) return; try { AC = new AudioContext(); master = AC.createGain(); master.gain.value = muted ? 0 : .5; master.connect(AC.destination);
+  const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 55; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(master); o.start(); hum = { g, o, f }; } catch(e){} }
+function tone(fq,d,type='sine',v=.2,slide=0,delay=0){ if (!AC||muted) return; const t = AC.currentTime+delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(fq,t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,fq*slide),t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+.02); }
+function boom(v=.3){ if (!AC||muted) return; const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate*.6, AC.sampleRate), a = b.getChannelData(0); for (let i=0;i<a.length;i++) a[i] = (Math.random()*2-1)*Math.pow(1-i/a.length,2.5); n.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = AC.createGain(); g.gain.value = v; n.connect(f); f.connect(g); g.connect(master); n.start(); }
+const SFX = { dock(){ [523,659,784].forEach((f,i)=>tone(f,.25,'triangle',.15,1,i*.07)); }, boom(){ boom(.35); tone(80,.4,'square',.12,.4); }, lost(){ tone(400,.6,'sine',.12,.3); },
+  hit(){ boom(.5); tone(60,.6,'sawtooth',.2,.5); }, win(){ [392,523,659,784,1046].forEach((f,i)=>tone(f,.4,'triangle',.16,1,i*.13)); }, warn(){ tone(880,.15,'square',.08); tone(660,.15,'square',.08,1,.18); } };
+function setMute(m){ muted = m; store.set('beamwarden_mute', m); if (master) master.gain.value = m ? 0 : .5; $('bMute').textContent = m ? '🔇' : '♪'; }
+setMute(muted);
+
+// ---------- levels ----------
+const LV = [
+  { name:'Quiet Orbit', d:'A calm night. Learn to sweep your light across the incoming ships.', need:6, rocks:5, spawn:4.5, meteors:0 },
+  { name:'Dust Belt', d:'A belt of tumbling rocks. Ships lost in the dark will crash into them.', need:8, rocks:10, spawn:4.2, meteors:9 },
+  { name:'Comet Tail', d:'Fast meteors streak in from the comet\'s tail. Burn them before they hit the tower.', need:8, rocks:8, spawn:4, meteors:3.2, mSpd:1.4 },
+  { name:'Ion Storm', d:'Static makes your beam flicker, and energy recharges slowly.', need:9, rocks:8, spawn:3.8, meteors:5, ion:true },
+  { name:'Pirate Scouts', d:'Red pirate raiders hunt your cargo ships. Burn them with the beam.', need:10, rocks:8, spawn:3.6, meteors:6, pirates:9 },
+  { name:'Nebula Fog', d:'A thick nebula hides everything your light doesn\'t touch.', need:10, rocks:9, spawn:3.5, meteors:5, fog:true },
+  { name:'Gravity Well', d:'The rocks orbit fast around your asteroid. Ships need clear lanes.', need:11, rocks:12, spawn:3.3, meteors:4.5, orbit:true },
+  { name:'Solar Flare', d:'Solar flares blind your lamp for a moment. Watch for the warnings.', need:12, rocks:10, spawn:3.2, meteors:4, flare:true, pirates:12 },
+  { name:'Meteor Swarm', d:'The sky is falling. Swarms of meteors and pirate raids together.', need:12, rocks:10, spawn:3, meteors:2.2, pirates:8 },
+  { name:'Grand Convoy', d:'The great convoy arrives, and so does the Comet King. Hold the light!', need:16, rocks:12, spawn:2.6, meteors:3, pirates:9, fog:true, king:true }
+];
+
+// ---------- three setup ----------
+const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none';
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050812);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, .5, 600);
+function frameCam(){ const asp = innerWidth/innerHeight; const d = Math.max(52, 22/(Math.tan(25*Math.PI/180)*asp)); camera.userData.base = new THREE.Vector3(0, d*.86, d*.5); camera.aspect = asp; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', frameCam); frameCam();
+scene.add(new THREE.AmbientLight(0x6070a0, .55));
+const sun = new THREE.DirectionalLight(0xffe0c0, 1.1); sun.position.set(-20,30,10); scene.add(sun);
+const lampLight = new THREE.PointLight(0xffd27a, 40, 40, 1.6); lampLight.position.set(0,6,0); scene.add(lampLight);
+// stars
+{ const g = new THREE.BufferGeometry(), n = mobile ? 900 : 1800, p = new Float32Array(n*3); for (let i=0;i<n;i++){ p[i*3] = (Math.random()-.5)*400; p[i*3+1] = -40 - Math.random()*60; p[i*3+2] = (Math.random()-.5)*300; } g.setAttribute('position', new THREE.BufferAttribute(p,3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xcfe0ff, size:.6, sizeAttenuation:true, fog:false }))); }
+// distant planet
+{ const m = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 16), new THREE.MeshStandardMaterial({ color:0x3a4fa0, emissive:0x101a40, roughness:1, fog:false })); m.position.set(-70,-60,-60); scene.add(m); }
+// asteroid + lighthouse
+function lumpy(r, detail, col, amp=.25){ const g = new THREE.IcosahedronGeometry(r, detail); const p = g.attributes.position; for (let i=0;i<p.count;i++){ const v = new THREE.Vector3().fromBufferAttribute(p,i); v.multiplyScalar(1 + (Math.sin(v.x*3.1)+Math.cos(v.y*2.7)+Math.sin(v.z*3.7))*amp/3 + (Math.random()-.5)*amp*.4); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color:col, roughness:.95, flatShading:true })); }
+const rock0 = lumpy(4.2, 2, 0x8a7d70, .3); rock0.position.y = -2.6; scene.add(rock0);
+const tower = new THREE.Group(); scene.add(tower);
+{ const wm = new THREE.MeshStandardMaterial({ color:0xf2ede4, roughness:.6 }), rm = new THREE.MeshStandardMaterial({ color:0xc0392b, roughness:.6 });
+  for (let i=0;i<4;i++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(1.05-i*.12, 1.15-i*.12, 1.1, 16), i%2 ? rm : wm); c.position.y = .3 + i*1.1; tower.add(c); }
+  const cage = new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,1,12,1,true), new THREE.MeshBasicMaterial({ color:0x222222, wireframe:true })); cage.position.y = 5; tower.add(cage);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(.95,1,12), rm); roof.position.y = 6; tower.add(roof); }
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(.5,16,12), new THREE.MeshBasicMaterial({ color:0xfff1c0 })); lamp.position.y = 5; tower.add(lamp);
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.3,'rgba(255,255,255,.5)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+function glow(col, s){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, color:col, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true })); sp.scale.set(s,s,1); return sp; }
+const lampGlow = glow(0xffd27a, 6); lampGlow.position.y = 5; tower.add(lampGlow);
+// dock ring
+const dockRing = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.6, 48), new THREE.MeshBasicMaterial({ color:0x7fe0ff, transparent:true, opacity:.35, side:THREE.DoubleSide })); dockRing.rotation.x = -Math.PI/2; dockRing.position.y = .2; scene.add(dockRing);
+// beam
+const R = 34, BEAM_Y = 1.6;
+const beamGeo = new THREE.ConeGeometry(R*Math.tan(.24), R, 32, 1, true); beamGeo.translate(0, -R/2, 0); beamGeo.rotateZ(Math.PI/2);
+function fadeAlong(g, pw){ const p = g.attributes.position, c = new Float32Array(p.count*3); for (let i=0;i<p.count;i++){ const d = Math.hypot(p.getX(i), p.getZ(i)); const f = Math.pow(Math.max(0, 1 - d/R), pw); c[i*3] = c[i*3+1] = c[i*3+2] = f; } g.setAttribute('color', new THREE.BufferAttribute(c,3)); }
+fadeAlong(beamGeo, 1.3);
+const beamMat = new THREE.MeshBasicMaterial({ vertexColors:true, color:0xffd27a, transparent:true, opacity:.16, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.FrontSide, fog:false });
+const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.y = BEAM_Y + 2.4; beam.rotation.order = 'YXZ'; beam.rotation.z = -0.07; scene.add(beam);
+const fanGeo = new THREE.CircleGeometry(R, 40, -.24, .48); fanGeo.rotateX(-Math.PI/2); fadeAlong(fanGeo, .8);
+const fan = new THREE.Mesh(fanGeo, new THREE.MeshBasicMaterial({ vertexColors:true, color:0xffd27a, transparent:true, opacity:.12, blending:THREE.AdditiveBlending, depthWrite:false, fog:false })); fan.position.y = .05; scene.add(fan);
+// particles
+const PN = mobile ? 300 : 500, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PN*3), pCol = new Float32Array(PN*3), pv = [];
+for (let i=0;i<PN;i++){ pPos[i*3+1] = -999; pv.push({ vx:0, vy:0, vz:0, l:0, c:new THREE.Color() }); }
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol,3));
+scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ size:.7, vertexColors:true, map:glowTex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true })));
+let pi = 0;
+function burst(x,y,z,col,n=20,sp=8){ const c = new THREE.Color(col); for (let k=0;k<n;k++){ const i = pi = (pi+1)%PN, p = pv[i]; pPos[i*3] = x; pPos[i*3+1] = y; pPos[i*3+2] = z; const a = Math.random()*6.28, b = Math.random()*3.14; const s = sp*(.3+Math.random()); p.vx = Math.cos(a)*Math.sin(b)*s; p.vy = Math.cos(b)*s*.6; p.vz = Math.sin(a)*Math.sin(b)*s; p.l = .6+Math.random()*.6; p.c.copy(c); } }
+function updParts(dt){ for (let i=0;i<PN;i++){ const p = pv[i]; if (p.l <= 0) continue; p.l -= dt; pPos[i*3] += p.vx*dt; pPos[i*3+1] += p.vy*dt; pPos[i*3+2] += p.vz*dt; p.vx *= .97; p.vz *= .97; const f = Math.max(0, Math.min(1, p.l)); pCol[i*3] = p.c.r*f; pCol[i*3+1] = p.c.g*f; pCol[i*3+2] = p.c.b*f; if (p.l <= 0) pPos[i*3+1] = -999; } pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true; }
+
+// ---------- entity factories ----------
+const SHIP_COLS = [0x7fe0ff, 0x9bff9b, 0xffa0d8, 0xffe08a, 0xb0a0ff];
+function makeShip(col, pirate){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, .6, 1), new THREE.MeshStandardMaterial({ color: pirate ? 0x3a0c10 : 0xd8dde6, roughness:.5, metalness:.3, emissive: pirate ? 0x400000 : 0x000000 })); g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.5, 1, 8), new THREE.MeshStandardMaterial({ color: pirate ? 0xff3030 : col, roughness:.5 })); nose.rotation.z = -Math.PI/2; nose.position.x = 1.45; g.add(nose);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(.8,.1,2.2), new THREE.MeshStandardMaterial({ color: pirate ? 0xff3030 : col })); fin.position.x = -.5; g.add(fin);
+  const eng = glow(pirate ? 0xff4040 : 0x80d0ff, 1.8); eng.position.x = -1.3; g.add(eng);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 24), new THREE.MeshBasicMaterial({ color:0x66ff88, transparent:true, opacity:.7, side:THREE.DoubleSide })); ring.rotation.x = -Math.PI/2; ring.position.y = -1; g.add(ring);
+  const lit = glow(0xfff0b0, 4); lit.visible = false; g.add(lit);
+  g.userData = { body, ring, lit, eng }; g.scale.setScalar(mobile ? 1.6 : 1.35); scene.add(g); return g;
+}
+function makeMeteor(r){ const g = new THREE.Group(); const m = lumpy(r, 1, 0x6b4a32, .35); m.material.emissive = new THREE.Color(0x401000); g.add(m); const gl = glow(0xff8a30, r*4); g.add(gl); g.userData = { m, gl }; scene.add(g); return g; }
+
+// ---------- state ----------
+let state = 'title', lvl = 0, L = LV[0], score = 0, saved = 0, lost = 0, hp = 5, energy = 1, theta = -Math.PI/2, focus = false, t = 0;
+let ships = [], meteors = [], pirates = [], rocks = [], spawnT = 0, metT = 0, pirT = 0, flareT = 0, flareWarn = false, blind = 0, ionT = 0, ionOff = 0, shake = 0, king = null;
+const maxLost = () => 3 + Math.floor(lvl/3);
+function say(s, d=2200){ const m = $('msg'); m.textContent = s; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => m.style.opacity = 0, d); }
+function clearWorld(){ for (const a of [ships, meteors, pirates, rocks]) for (const e of a) scene.remove(e.mesh); ships = []; meteors = []; pirates = []; rocks = []; if (king){ scene.remove(king.mesh); king = null; } }
+function loadLevel(i){
+  clearWorld(); lvl = i; L = LV[i]; saved = 0; lost = 0; hp = 5; energy = 1; spawnT = 1; metT = L.meteors || 99; pirT = L.pirates || 99; flareT = 10; blind = 0; ionT = 3; ionOff = 0;
+  for (let k=0;k<L.rocks;k++){ const r = 1 + Math.random()*1.4, a = Math.random()*6.283, d = 12 + Math.random()*20; const m = lumpy(r, 1, 0x7a6e66, .35); scene.add(m); rocks.push({ mesh:m, r, a, d, sp:(L.orbit ? .12 : .02)*(Math.random()<.5?-1:1)*(1+Math.random()), x:0, z:0, spin:Math.random() }); }
+  scene.fog = L.fog ? new THREE.FogExp2(0x0c0820, .006) : null; scene.background.set(L.fog ? 0x0c0820 : 0x050812);
+  if (L.king){ king = { mesh: makeMeteor(3.2), x:0, z:-48, heat:0, need:9, sp:1.1 }; king.mesh.position.set(0, BEAM_Y, -48); king.delay = 25; }
+}
+function spawnShip(){ const a = Math.random()*6.283, d = 40; const m = makeShip(SHIP_COLS[Math.floor(Math.random()*SHIP_COLS.length)], false);
+  const s = { mesh:m, x:Math.cos(a)*d, z:Math.sin(a)*d, h:a + Math.PI + (Math.random()-.5)*1, conf:0, lit:false, out:false, fade:1, wob:Math.random()*10 }; ships.push(s); }
+function spawnMeteor(big){ const a = Math.random()*6.283, d = 46, r = big ? 1.6 : .7 + Math.random()*.6; const m = makeMeteor(r); const sp = (4 + Math.random()*3 + lvl*.25)*(L.mSpd||1);
+  meteors.push({ mesh:m, x:Math.cos(a)*d, z:Math.sin(a)*d, vx:-Math.cos(a)*sp, vz:-Math.sin(a)*sp, heat:0, need: r*1.1, r }); }
+function spawnPirate(){ const a = Math.random()*6.283, d = 44; const m = makeShip(0xff3030, true); m.userData.ring.visible = false; pirates.push({ mesh:m, x:Math.cos(a)*d, z:Math.sin(a)*d, h:a+Math.PI, heat:0, rest:0 }); }
+function wrap(a){ while (a > Math.PI) a -= 6.283; while (a < -Math.PI) a += 6.283; return a; }
+const beamOn = () => blind <= 0 && ionOff <= 0;
+const beamW = () => focus && energy > 0 ? .12 : .24;
+function inBeam(x,z){ if (!beamOn()) return false; const r = Math.hypot(x,z); if (r > R+1) return false; return Math.abs(wrap(Math.atan2(z,x) - theta)) < beamW() + Math.atan(1.2/Math.max(r,1)); }
+
+// ---------- update ----------
+const keys = new Set(); let aimPt = null, mouseFocus = false, touchFocus = false;
+function update(dt){
+  t += dt; updParts(dt);
+  lamp.material.color.setHSL(.12, 1, .75 + .1*Math.sin(t*6)); dockRing.material.opacity = .25 + .15*Math.sin(t*2);
+  if (hum){ hum.g.gain.value = state === 'play' && beamOn() ? (focus ? .05 : .025) : 0; hum.o.frequency.value = focus ? 82 : 55; }
+  if (state !== 'play'){ theta += dt*.25; updBeamMesh(); return; }
+  // aim
+  let turn = 0; if (keys.has('ArrowLeft')||keys.has('KeyA')) turn -= 1; if (keys.has('ArrowRight')||keys.has('KeyD')) turn += 1;
+  if (turn) theta = wrap(theta + turn*2.6*dt);
+  else if (aimPt){ const target = Math.atan2(aimPt.z, aimPt.x); const da = wrap(target - theta); theta = wrap(theta + Math.max(-8*dt, Math.min(8*dt, da))); }
+  focus = (keys.has('Space') || keys.has('ShiftLeft') || mouseFocus || touchFocus) && energy > .02;
+  if (focus) energy = Math.max(0, energy - .32*dt); else energy = Math.min(1, energy + (L.ion ? .07 : .14)*dt);
+  // hazards on the lamp
+  if (L.ion){ ionT -= dt; if (ionOff > 0) ionOff -= dt; if (ionT <= 0){ ionT = 2.5 + Math.random()*3; ionOff = .45; tone(2000,.1,'square',.05,.3); } }
+  if (L.flare){ flareT -= dt; if (flareT < 2 && !flareWarn){ flareWarn = true; say('☀ Solar flare incoming!', 1500); SFX.warn(); } if (flareT <= 0){ flareT = 11 + Math.random()*4; flareWarn = false; blind = 1.6; $('flash').style.opacity = .8; setTimeout(() => $('flash').style.opacity = 0, 120); boom(.2); } }
+  blind -= dt;
+  const burn = focus ? 2.6 : 1;
+  // spawners
+  spawnT -= dt; const alive = ships.filter(s => !s.out).length; if (spawnT <= 0 && alive < 3 + Math.floor(lvl/2)){ spawnShip(); spawnT = L.spawn * (.7 + Math.random()*.6); }
+  metT -= dt; if (metT <= 0){ spawnMeteor(lvl >= 6 && Math.random() < .2); metT = L.meteors * (.6 + Math.random()*.8); }
+  pirT -= dt; if (pirT <= 0){ spawnPirate(); pirT = L.pirates * (.7 + Math.random()*.6); }
+  // rocks
+  for (const r of rocks){ r.a += r.sp*dt; r.x = Math.cos(r.a)*r.d; r.z = Math.sin(r.a)*r.d; r.mesh.position.set(r.x, BEAM_Y-.4, r.z); r.mesh.rotation.y += r.spin*dt; r.mesh.rotation.x += r.spin*.5*dt; }
+  // ships
+  for (const s of ships){
+    if (s.out){ s.fade -= dt*.5; s.x += Math.cos(s.h)*5*dt; s.z += Math.sin(s.h)*5*dt; s.mesh.position.set(s.x, BEAM_Y, s.z); s.mesh.scale.setScalar(Math.max(.01, s.fade)*(mobile?1.6:1.35)); continue; }
+    s.lit = inBeam(s.x, s.z); const r = Math.hypot(s.x, s.z);
+    let want; if (s.lit){ want = Math.atan2(-s.z, -s.x); s.conf = Math.max(0, s.conf - dt*.9); }
+    else { s.wob += dt; want = s.h + Math.sin(s.wob*.9)*1.2 + Math.sin(s.wob*.37)*1.5; s.conf += dt/(10 - lvl*.35); }
+    // avoid rocks when lit
+    if (s.lit) for (const rk of rocks){ const dx = rk.x - s.x, dz = rk.z - s.z, d = Math.hypot(dx,dz); if (d < rk.r + 4){ const side = wrap(Math.atan2(dz,dx) - want) > 0 ? -1 : 1; want += side*.9*(1 - d/(rk.r+4)); } }
+    const da = wrap(want - s.h); s.h = wrap(s.h + Math.max(-2*dt, Math.min(2*dt, da)));
+    const sp = s.lit ? 5.5 : 2.4; s.x += Math.cos(s.h)*sp*dt; s.z += Math.sin(s.h)*sp*dt;
+    if (r > 50) s.h = Math.atan2(-s.z, -s.x);
+    s.mesh.position.set(s.x, BEAM_Y + Math.sin(t*2+s.wob)*.15, s.z); s.mesh.rotation.y = -s.h;
+    if (L.fog) s.mesh.visible = s.lit || r < 15 || s.conf > .75;
+    const ud = s.mesh.userData; ud.lit.visible = s.lit; ud.ring.material.color.setHSL(.33*(1 - Math.min(1,s.conf)), 1, .55); ud.ring.scale.setScalar(1 + .15*Math.sin(t*8)*(s.conf > .6 ? 1 : 0));
+    if (r < 5.8){ s.out = true; s.fade = 0; scene.remove(s.mesh); saved++; const pts = 100 + lvl*20; score += pts; SFX.dock(); burst(s.x, BEAM_Y, s.z, 0x7fe0ff, 24, 6); say(`Ship home! ${saved}/${L.need}`, 1200); checkEnd(); continue; }
+    if (s.conf >= 1){ s.out = true; s.h = Math.atan2(s.z, s.x); lost++; SFX.lost(); say('A ship drifted off into the dark…', 1600); checkEnd(); continue; }
+    if (!s.lit) for (const rk of rocks){ if (Math.hypot(rk.x-s.x, rk.z-s.z) < rk.r + 1){ s.out = true; s.fade = 0; scene.remove(s.mesh); lost++; SFX.boom(); burst(s.x, BEAM_Y, s.z, 0xff9050, 40, 10); shake = .6; say('A ship crashed into the rocks!', 1600); checkEnd(); break; } }
+  }
+  ships = ships.filter(s => !(s.out && s.fade <= 0) || (scene.remove(s.mesh), false));
+  // meteors
+  for (const m of meteors){ m.x += m.vx*dt; m.z += m.vz*dt; m.mesh.position.set(m.x, BEAM_Y, m.z); m.mesh.rotation.x += dt*2; m.mesh.rotation.z += dt*1.3;
+    const mLit = inBeam(m.x, m.z); if (L.fog) m.mesh.visible = mLit || Math.hypot(m.x,m.z) < 15 || m.heat > 0;
+    if (mLit){ m.heat += burn*dt; if (Math.random() < .5) burst(m.x, BEAM_Y, m.z, 0xffc060, 1, 3); }
+    const h = Math.min(1, m.heat/m.need); m.mesh.userData.m.material.emissive.setRGB(.25 + h*.75, .06 + h*.6, h*.3); m.mesh.userData.gl.material.color.setRGB(1, .55 + h*.45, .2 + h*.8);
+    if (m.heat >= m.need){ m.dead = true; score += 50; SFX.boom(); burst(m.x, BEAM_Y, m.z, 0xffb040, 30, 9); }
+    else if (Math.hypot(m.x, m.z) < 4.5){ m.dead = true; hp--; SFX.hit(); shake = 1; burst(m.x, BEAM_Y, m.z, 0xff5030, 40, 12); say(hp > 0 ? 'The tower is hit!' : 'The lamp goes dark…', 1500); checkEnd(); }
+    else for (const s of ships) if (!s.out && Math.hypot(s.x-m.x, s.z-m.z) < m.r + 1){ s.out = true; s.fade = 0; scene.remove(s.mesh); lost++; m.dead = true; SFX.boom(); burst(s.x, BEAM_Y, s.z, 0xff9050, 40, 10); say('A meteor struck a ship!'); checkEnd(); break; }
+  }
+  meteors = meteors.filter(m => !m.dead || (scene.remove(m.mesh), false));
+  // pirates
+  for (const p of pirates){ p.rest -= dt;
+    let tgt = null, bd = 1e9; if (p.rest <= 0) for (const s of ships){ if (s.out) continue; const d = Math.hypot(s.x-p.x, s.z-p.z); if (d < bd){ bd = d; tgt = s; } }
+    const want = tgt ? Math.atan2(tgt.z-p.z, tgt.x-p.x) : Math.atan2(p.z, p.x) + 1.2;
+    p.h = wrap(p.h + Math.max(-1.8*dt, Math.min(1.8*dt, wrap(want - p.h)))); const sp = 3.6 + lvl*.1; p.x += Math.cos(p.h)*sp*dt; p.z += Math.sin(p.h)*sp*dt;
+    if (Math.hypot(p.x,p.z) < 7) p.h = Math.atan2(p.z, p.x);
+    p.mesh.position.set(p.x, BEAM_Y, p.z); p.mesh.rotation.y = -p.h;
+    const pLit = inBeam(p.x, p.z); if (L.fog) p.mesh.visible = pLit || Math.hypot(p.x,p.z) < 15;
+    if (pLit){ p.heat += burn*dt*.85; p.mesh.userData.body.material.emissive.setRGB(.25 + p.heat*.6, .1, 0); }
+    if (p.heat >= 1.2){ p.dead = true; score += 150; SFX.boom(); burst(p.x, BEAM_Y, p.z, 0xff3030, 36, 10); say('Pirate burned! +150', 1000); continue; }
+    if (tgt && bd < 1.6){ tgt.out = true; tgt.fade = 0; scene.remove(tgt.mesh); lost++; p.rest = 4; SFX.boom(); burst(tgt.x, BEAM_Y, tgt.z, 0xff9050, 36, 9); say('Pirates destroyed a cargo ship!'); checkEnd(); }
+  }
+  pirates = pirates.filter(p => !p.dead || (scene.remove(p.mesh), false));
+  // comet king
+  if (king){ king.delay -= dt; if (king.delay <= 0){ if (king.delay > -dt*1.5) { say('☄ The Comet King approaches!', 2500); SFX.warn(); }
+      const d = Math.hypot(king.x, king.z); king.x -= king.x/d*king.sp*dt; king.z -= king.z/d*king.sp*dt; king.mesh.position.set(king.x, BEAM_Y, king.z); king.mesh.rotation.y += dt;
+      if (inBeam(king.x, king.z)){ king.heat += burn*dt; burst(king.x, BEAM_Y+1, king.z, 0xffe0a0, 2, 5); }
+      const h = Math.min(1, king.heat/king.need); king.mesh.userData.gl.material.color.setRGB(1, .4 + h*.6, h); king.mesh.userData.m.material.emissive.setRGB(.3+h*.7, .1+h*.6, h*.5);
+      if (king.heat >= king.need){ score += 1500; SFX.boom(); SFX.win(); burst(king.x, BEAM_Y, king.z, 0xfff0c0, 120, 16); shake = 1.2; say('The Comet King shatters! +1500', 2500); scene.remove(king.mesh); king = null; checkEnd(); }
+      else if (d < 6){ hp = 0; SFX.hit(); shake = 2; burst(0, BEAM_Y, 0, 0xff5030, 120, 16); scene.remove(king.mesh); king = null; checkEnd(); } } }
+  updBeamMesh(); hud();
+}
+function updBeamMesh(){ beam.rotation.y = -theta; fan.rotation.y = -theta; const s = beamW()/.24, on = state !== 'play' || beamOn();
+  beam.scale.set(1, s, s); fan.scale.set(1, 1, s); beam.visible = fan.visible = on; beamMat.opacity = focus ? .5 : .3; fan.material.opacity = focus ? .35 : .22;
+  lampGlow.scale.setScalar(on ? 6 + Math.sin(t*8)*.4 : 2); }
+function hud(){ $('hud').innerHTML = `<b>Lv ${lvl+1}</b> ${L.name}<br>Score <b>${score}</b><br>Home <b>${saved}/${L.need}</b> · Lost ${lost}/${maxLost()}<br>Tower ${'♥'.repeat(Math.max(0,hp))}${'♡'.repeat(Math.max(0,5-hp))}<div id="ebar"><div style="width:${energy*100}%"></div></div>`; }
+function checkEnd(){
+  if (state !== 'play') return;
+  if (hp <= 0 || lost > maxLost()){ state = 'over'; saveHi(); $('enH').textContent = hp <= 0 ? 'The lamp has gone dark' : 'Too many ships lost'; $('enT').textContent = `${L.name}: ${saved}/${L.need} ships home.`; $('enS').textContent = score; $('enHi').textContent = 'Best: ' + hi; $('bNext').textContent = 'Retry level'; $('bNext').dataset.m = 'retry'; setTimeout(() => show('endO'), 900); return; }
+  if (saved >= L.need && !king){ state = 'clear'; const bonus = 1000 + hp*200; score += bonus; SFX.win(); saveHi();
+    if (lvl+2 > unlocked){ unlocked = Math.min(LV.length, lvl+2); store.set('beamwarden_unl', unlocked); }
+    const last = lvl === LV.length-1;
+    $('enH').textContent = last ? '🌟 The Grand Convoy is home!' : 'Level clear!'; $('enT').textContent = last ? 'Every ship is safe, and the Comet King is dust. The lighthouse will shine for another hundred years.' : `${L.name} cleared. Tower bonus +${bonus}.`;
+    $('enS').textContent = score; $('enHi').textContent = 'Best: ' + hi; $('bNext').textContent = last ? 'Play again' : 'Next level'; $('bNext').dataset.m = last ? 'again' : 'next'; setTimeout(() => show('endO'), 900); }
+}
+function saveHi(){ if (score > hi){ hi = score; store.set('beamwarden_hi', hi); } }
+
+// ---------- input ----------
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0,1,0), -BEAM_Y), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
+function aimAt(cx, cy){ v2.set(cx/innerWidth*2-1, -(cy/innerHeight)*2+1); ray.setFromCamera(v2, camera); if (ray.ray.intersectPlane(plane, hit)) aimPt = { x:hit.x, z:hit.z }; }
+const cvs = renderer.domElement;
+cvs.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pointerType === 'touch') aimAt(e.clientX, e.clientY); });
+cvs.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); if (state !== 'play') return; e.preventDefault(); aimAt(e.clientX, e.clientY); if (e.pointerType === 'mouse') mouseFocus = true; try { cvs.setPointerCapture(e.pointerId); } catch(_){} });
+addEventListener('pointerup', () => { mouseFocus = false; });
+const fb = $('focus'); fb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); touchFocus = true; }); fb.addEventListener('pointerup', () => touchFocus = false); fb.addEventListener('pointercancel', () => touchFocus = false); fb.addEventListener('pointerleave', () => touchFocus = false);
+addEventListener('keydown', e => { if (e.code === 'KeyP' || e.code === 'Escape'){ togglePause(); return; } if (e.code === 'KeyM'){ initAudio(); setMute(!muted); return; } if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'KeyA' || e.code === 'KeyD') aimPt = null; });
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); mouseFocus = touchFocus = false; });
+
+// ---------- flow ----------
+function show(id){ for (const o of ['title','lvlO','pauseO','endO']) $(o).classList.toggle('hidden', o !== id); $('hud').classList.toggle('hidden', id === 'title'); $('focus').classList.toggle('on', !id && state === 'play'); }
+function buildLv(){ const c = $('lvls'); c.innerHTML = ''; LV.forEach((l,i) => { const b = document.createElement('button'); b.textContent = i+1; b.title = l.name; b.disabled = i >= unlocked; b.onclick = () => { initAudio(); score = 0; intro(i); }; c.appendChild(b); }); $('hiT').textContent = hi ? 'Best score: ' + hi : ''; }
+function intro(i){ loadLevel(i); state = 'intro'; $('lvH').textContent = `Level ${i+1}: ${LV[i].name}`; $('lvT').textContent = `${LV[i].d} Guide ${LV[i].need} ships home. Lose no more than ${maxLost()}.`; hud(); show('lvlO'); }
+function play(){ state = 'play'; show(null); say(L.name); }
+function togglePause(){ if (state === 'play'){ state = 'paused'; show('pauseO'); } else if (state === 'paused'){ play(); } }
+$('bStart').onclick = () => { initAudio(); score = 0; intro(Math.max(0, Math.min(unlocked-1, 0))); };
+$('lvGo').onclick = () => { initAudio(); play(); };
+$('bRes').onclick = togglePause; $('bQuit').onclick = () => { state = 'title'; clearWorld(); buildLv(); show('title'); };
+$('bNext').onclick = () => { const m = $('bNext').dataset.m; if (m === 'next') intro(lvl+1); else if (m === 'again'){ score = 0; intro(0); } else intro(lvl); };
+$('bTitle').onclick = () => { state = 'title'; clearWorld(); buildLv(); show('title'); };
+$('bPause').onclick = e => { e.stopPropagation(); togglePause(); }; $('bMute').onclick = e => { e.stopPropagation(); initAudio(); setMute(!muted); };
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now){ const dt = Math.min(.05, (now-last)/1000); last = now; update(dt);
+  const b = camera.userData.base; camera.position.set(b.x + (Math.random()-.5)*shake, b.y, b.z + (Math.random()-.5)*shake); camera.lookAt(0, 0, 2); shake = Math.max(0, shake - dt*2);
+  tower.rotation.y = 0; renderer.render(scene, camera); requestAnimationFrame(frame); }
+buildLv(); requestAnimationFrame(frame);
+window.__autoPause = () => { if (state === 'play') togglePause(); };
+window.__bw = {
+  get state(){ return state; }, get level(){ return lvl; }, get saved(){ return saved; }, get lost(){ return lost; }, get hp(){ return hp; }, get score(){ return score; },
+  get counts(){ return { ships:ships.length, meteors:meteors.length, pirates:pirates.length, rocks:rocks.length }; },
+  goto(i){ initAudio(); intro(i); play(); }, aim(a){ theta = a; aimPt = null; },
+  spawn(n=3){ for (let k=0;k<n;k++){ spawnShip(); spawnMeteor(); } if (L.pirates) spawnPirate(); },
+  win(){ saved = L.need - 1; if (king){ scene.remove(king.mesh); king = null; } ships.length || spawnShip(); const s = ships.find(s => !s.out); if (s){ s.x = 5; s.z = 0; } },
+  kingNow(){ if (king){ king.delay = 0; king.x = 0; king.z = -30; } }
+};
+</script>
+</body>
+</html>
