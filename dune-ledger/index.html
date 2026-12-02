@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7a3d1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Dune Ledger</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{touch-action:manipulation}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#topBtns{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+#topBtns > *{min-width:44px;min-height:44px}
+body{background:#7a3d1c;font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;color:#3b2210}
+.hidden{display:none!important}
+.overlay{display:flex;align-items:center;justify-content:center;z-index:20;box-sizing:border-box;background:rgba(40,18,6,.5)}
+.card{background:linear-gradient(#f8ebcc,#ecd5a4);border:3px solid #8a5a2b;border-radius:14px;padding:16px 20px;box-shadow:0 0 0 6px rgba(248,235,204,.35),0 18px 40px rgba(0,0,0,.5);max-width:560px;width:100%;box-sizing:border-box;text-align:center}
+.logo{font-size:clamp(38px,9vw,64px);margin:0;line-height:1;color:#a8431a;letter-spacing:2px;text-shadow:0 2px 0 #f8ebcc,0 4px 0 #6a3410;font-variant:small-caps}
+.sub{margin:6px 0 8px;font-size:15px;font-style:italic;color:#6a3a18}
+h2{margin:2px 0 6px;color:#a8431a;font-size:25px;font-variant:small-caps}
+.how{text-align:left;font-size:14px;line-height:1.45;margin:6px auto;max-width:470px;padding-left:18px}
+.how b{color:#a8431a}
+.btn{font:inherit;font-weight:bold;font-size:18px;border:2px solid #6a3410;border-radius:10px;padding:9px 22px;margin:5px 4px;background:linear-gradient(#f2b84b,#d0782a);color:#3b1a06;box-shadow:0 4px 0 #6a3410;cursor:pointer;min-height:48px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #6a3410}
+.btn.alt{background:linear-gradient(#e9dcc0,#c9b48a)}
+.btn:disabled{opacity:.5;cursor:default}
+.small{font-size:13px;color:#7a5030}
+.big{font-size:20px;font-weight:bold;margin:6px 0}
+.story{font-size:16px;line-height:1.55;text-align:left;margin:8px 0;white-space:pre-line}
+#hud{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));right:calc(124px + env(safe-area-inset-right));z-index:5;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.pill{background:rgba(248,235,204,.92);border:2px solid #8a5a2b;border-radius:10px;padding:3px 9px;font-weight:bold;font-size:15px;white-space:nowrap}
+#topBtns{display:flex;gap:8px;z-index:6}
+#topBtns button{width:48px;height:48px;border-radius:12px;border:2px solid #8a5a2b;background:rgba(248,235,204,.92);font-size:21px;cursor:pointer;padding:0;color:#3b2210}
+#topBtns button.off{opacity:.5}
+#table{position:fixed;left:0;right:0;bottom:0;top:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(64px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));box-sizing:border-box;gap:8px}
+#bottom{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+#event{pointer-events:auto;background:linear-gradient(#fbf1d8,#efd9a8);border:3px solid #6a3410;border-radius:14px;padding:8px 14px;max-width:440px;width:calc(100% - 16px);box-sizing:border-box;box-shadow:0 8px 20px rgba(0,0,0,.4);text-align:center;transition:transform .25s}
+#event.shake{animation:shk .4s}
+@keyframes shk{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+#evTitle{font-size:21px;font-weight:bold;color:#a8431a;font-variant:small-caps}
+#evText{font-size:14px;font-style:italic;margin:2px 0 6px}
+#reqs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.req{border:2px solid #8a5a2b;border-radius:10px;padding:3px 10px;font-size:19px;font-weight:bold;background:#fff8e4}
+.req.met{background:#c9e8a8;border-color:#4b7a2a}
+#evReward{font-size:13px;margin-top:4px;color:#6a3a18}
+#next{font-size:12px;color:#7a5030;margin-top:3px}
+#hand{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:760px}
+.cd{position:relative;width:86px;height:118px;border-radius:10px;border:2px solid #6a3410;background:linear-gradient(#fff6df,#e8cf98);box-shadow:0 4px 0 #6a3410,0 6px 12px rgba(0,0,0,.35);cursor:pointer;font:inherit;padding:4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;transition:transform .15s;color:#3b2210}
+.cd:hover{transform:translateY(-6px)}
+.cd .nm{font-size:12px;font-weight:bold;line-height:1.1}
+.cd .ic{font-size:30px;line-height:1}
+.cd .vl{font-size:15px;font-weight:bold;letter-spacing:1px}
+.cd .k{position:absolute;left:4px;top:2px;font-size:10px;color:#9a7050}
+.cd.wild{background:linear-gradient(#efe0ff,#c7a8ef)}
+.cd.gold{background:linear-gradient(#fff3b8,#e9c24a)}
+.cd.played{opacity:.0;transform:translateY(-140px) scale(.6);pointer-events:none}
+#actions{pointer-events:auto;display:flex;gap:8px}
+#market{pointer-events:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.price{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);background:#3b2210;color:#ffd35a;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:bold}
+#toast{position:fixed;left:50%;top:calc(30% + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;font-size:clamp(20px,4.5vw,34px);font-weight:bold;color:#fff3c8;text-shadow:0 3px 0 #6a3410,0 0 16px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;text-align:center;width:90%}
+@media (max-width:520px){.cd .k{display:none}.cd{width:62px;height:92px;padding:3px}.cd .ic{font-size:22px}.cd .nm{font-size:10px}.cd .vl{font-size:12px}#evTitle{font-size:18px}#evText{font-size:12px}.pill{font-size:13px;padding:2px 6px}}
+@media (max-height:520px){.cd .k{display:none}#bottom{gap:4px}.cd{width:66px;height:86px;padding:2px}.cd .ic{font-size:22px}.cd .nm{font-size:10px}.cd .vl{font-size:12px}#evText{display:none}#event{padding:4px 10px}#evTitle{font-size:17px}.req{font-size:15px;padding:1px 8px}#table{padding-top:calc(52px + env(safe-area-inset-top));gap:4px}.btn{padding:5px 16px;min-height:44px;font-size:16px}.card{padding:10px 14px}.how{font-size:12px;line-height:1.3}.story{font-size:14px;line-height:1.4}.logo{font-size:36px}.pill{font-size:13px;padding:2px 6px}}
+</style>
+<script>
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <div class="pill" id="hCh">Ch 1 · Leg 1/5</div>
+  <div class="pill">🐪 <span id="hCam">6</span></div>
+  <div class="pill">🪙 <span id="hGold">0</span></div>
+  <div class="pill">Score <span id="hScore">0</span></div>
+</div>
+<div id="topBtns" class="hidden"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<div id="table" class="hidden">
+  <div id="event">
+    <div id="evTitle">Event</div><div id="evText"></div>
+    <div id="reqs"></div><div id="evReward"></div><div id="next"></div>
+  </div>
+  <div id="bottom">
+  <div id="market" class="hidden"></div>
+  <div id="hand"></div>
+  <div id="actions"><button class="btn" id="bCommit">Travel on ➜</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div id="title" class="overlay"><div class="card">
+  <h1 class="logo">Dune Ledger</h1>
+  <p class="sub">Your grandmother's caravan ledger, a string of camels, and a thousand miles of sand.</p>
+  <ul class="how">
+    <li>Each leg of the journey turns up an <b>event card</b> that needs symbols: ⚔ guard, ⛺ shelter, 💧 water, 🧭 scouting.</li>
+    <li><b>Play cards</b> from your hand to meet them, then <b>Travel on</b>. Every missing point costs a 🐪 camel; spare points earn 🪙.</li>
+    <li>You draw only <b>3 new cards</b> per leg (hand max 7), so save good cards for what's coming.</li>
+    <li>Spend 🪙 at <b>markets</b> on better cards. Lose all your camels and the chapter starts over.</li>
+    <li>Keys: <b>1–7</b> play a card, <b>Enter</b> travel on, <b>P</b>/Esc pause, <b>M</b> mute. Or just tap.</li>
+  </ul>
+  <div class="big">Best: <span id="tBest">0</span></div>
+  <button class="btn" id="bStart">Open the ledger</button> <button class="btn alt hidden" id="bCont">Continue ch. <span id="contN"></span></button>
+</div></div>
+
+<div id="storyBox" class="overlay hidden"><div class="card">
+  <h2 id="sTitle">Chapter</h2><div class="story" id="sText"></div>
+  <button class="btn" id="bStory">Set out</button>
+</div></div>
+
+<div id="pause" class="overlay hidden"><div class="card">
+  <h2>Camp for the night</h2><p class="sub">The caravan rests.</p>
+  <button class="btn" id="bResume">Resume</button> <button class="btn alt" id="bQuit">Title</button>
+</div></div>
+
+<div id="over" class="overlay hidden"><div class="card">
+  <h2 id="oTitle">The sands win</h2><div class="story" id="oText"></div><div class="small" id="oBest"></div>
+  <button class="btn" id="bRetry">Retry chapter</button> <button class="btn alt" id="bHome">Title</button>
+</div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.floor(rand(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const SYM = { g: '⚔', s: '⛺', w: '💧', c: '🧭' };
+const SYMN = { g: 'guard', s: 'shelter', w: 'water', c: 'scouting' };
+
+// ---------- cards ----------
+const CARDS = {
+  spear: { n: 'Spearman', ic: '🗡️', v: { g: 2 } },
+  archer: { n: 'Archer', ic: '🏹', v: { g: 1, c: 1 } },
+  veteran: { n: 'Veteran', ic: '🛡️', v: { g: 3 }, cost: 7 },
+  tent: { n: 'Tent', ic: '⛺', v: { s: 2 } },
+  canopy: { n: 'Canopy', ic: '☂️', v: { s: 1, w: 1 } },
+  pavilion: { n: 'Pavilion', ic: '🏛️', v: { s: 3 }, cost: 7 },
+  skin: { n: 'Waterskin', ic: '🫗', v: { w: 2 } },
+  cistern: { n: 'Cistern', ic: '🏺', v: { w: 3 }, cost: 7 },
+  guide: { n: 'Guide', ic: '🧭', v: { c: 2 } },
+  chart: { n: 'Star Chart', ic: '✨', v: { c: 3 }, cost: 7 },
+  falcon: { n: 'Falcon', ic: '🦅', v: { c: 1, g: 1 }, cost: 5 },
+  porter: { n: 'Porter', ic: '🎒', v: { s: 1 } },
+  nomad: { n: 'Nomad Kin', ic: '🧕', v: { w: 1, c: 1 }, cost: 5 },
+  sabre: { n: 'Sabre Riders', ic: '🐎', v: { g: 2, c: 1 }, cost: 9 },
+  oasisMap: { n: 'Well Map', ic: '🗺️', v: { w: 2, c: 1 }, cost: 9 },
+  djinn: { n: "Djinn's Favor", ic: '🪔', v: { any: 2 }, cost: 10, wild: true },
+  merchant: { n: 'Merchant', ic: '💰', v: {}, gold: 4, cost: 4, gcard: true }
+};
+const START_DECK = ['spear', 'spear', 'archer', 'tent', 'tent', 'canopy', 'skin', 'skin', 'guide', 'guide', 'porter', 'merchant'];
+const SHOP = ['veteran', 'pavilion', 'cistern', 'chart', 'falcon', 'nomad', 'sabre', 'oasisMap', 'djinn', 'merchant', 'spear', 'tent', 'skin', 'guide'];
+
+// ---------- events ----------
+const EVENTS = {
+  storm: { n: 'Sandstorm', t: 'A brown wall of sand rolls over the dunes.', r: { s: 3 }, fx: 'storm' },
+  bandits: { n: 'Bandits', t: 'Riders on the ridge, swords glinting.', r: { g: 3 }, fx: 'bandits' },
+  heat: { n: 'Heatwave', t: 'The sun hammers the sand into glass.', r: { w: 3 }, fx: 'heat' },
+  lost: { n: 'Lost Trail', t: 'The wind has erased every footprint.', r: { c: 3 }, fx: 'lost' },
+  duneSea: { n: 'Dune Sea', t: 'Endless crests, no landmarks, no shade.', r: { w: 2, c: 2 }, fx: 'heat' },
+  ambush: { n: 'Canyon Ambush', t: 'Arrows from the cliffs above!', r: { g: 2, c: 2 }, fx: 'bandits' },
+  scorp: { n: 'Scorpion Nest', t: 'The camp is crawling with them.', r: { g: 2, s: 2 }, fx: 'scorp' },
+  haboob: { n: 'Night Haboob', t: 'Sand and cold, all night long.', r: { s: 2, w: 2 }, fx: 'storm' },
+  mirage: { n: 'Mirage', t: 'Is that a lake? The truth is revealed only when you travel on.', r: {}, fx: 'heat', mirage: true },
+  oasis: { n: 'Oasis', t: 'Palms, shade and sweet water. The camels rest.', r: {}, fx: 'oasis', oasis: true },
+  market: { n: 'Market Town', t: 'Spices, silk and sellswords. Spend your coin.', r: {}, fx: 'market', market: true },
+  wyrm: { n: 'The Glass Wyrm', t: 'The sand rises into a serpent of molten glass.', r: { g: 3, s: 2, w: 2, c: 2 }, fx: 'wyrm', boss: true }
+};
+const CHAPTERS = [
+  { name: 'The Salt Road', sky: ['#7fc6e8', '#f6d9a0'], sand: ['#e8b86a', '#d39a4a', '#b87a34'],
+    story: 'Grandmother Amira kept the Dune Ledger for forty years: every well, every friend, every debt along the caravan road.\n\nNow she is too old to ride, and the ledger is yours. Deliver her last promise, a chest of salt and saffron, to the far city of Zahra.\n\nThe first stretch follows the salt road out of Qasr Amber. Easy miles, if you keep your wits.',
+    route: ['lost', 'bandits', 'market', 'storm', 'heat'], mult: 0 },
+  { name: 'Whispering Dunes', sky: ['#a7c8de', '#f2d3a0'], sand: ['#e6b46a', '#cf8f44', '#a96a2c'],
+    story: 'Beyond the salt flats the dunes start to sing. The old drivers say the sand is whispering about storms to come.\n\nThe ledger warns: "Carry shelter. Always more shelter than you think."',
+    route: ['storm', 'duneSea', 'oasis', 'storm', 'market', 'haboob'], mult: 0 },
+  { name: 'The Copper Canyon', sky: ['#e9a46a', '#f6cf8f'], sand: ['#c8693a', '#a8502a', '#7f3a1e'],
+    story: 'The trail drops into a red canyon where the Copper Brotherhood takes a toll from every caravan, by force if they must.\n\nAn entry in the ledger, underlined twice: "Hire spears in the market before the narrows."',
+    route: ['bandits', 'market', 'ambush', 'scorp', 'bandits', 'ambush'], mult: 1 },
+  { name: 'Mirage Flats', sky: ['#cfe6f2', '#fff1c8'], sand: ['#f0d08a', '#e2b866', '#c89848'],
+    story: 'White salt pans shimmer to the horizon. Lakes appear and vanish. Even the camels look confused.\n\nGrandmother\'s note: "On the flats, trust the stars, not your eyes."',
+    route: ['mirage', 'heat', 'lost', 'market', 'mirage', 'duneSea', 'oasis'], mult: 1 },
+  { name: 'Night of Scorpions', sky: ['#1b2142', '#5a3a6a'], sand: ['#7a5a6a', '#5a4258', '#3c2c44'], night: true,
+    story: 'To escape the heat, you travel by moonlight. The desert wakes up at night, and so do its scorpions.\n\nThe ledger: "Sleep in shifts. Shake out your boots."',
+    route: ['scorp', 'haboob', 'market', 'scorp', 'ambush', 'mirage', 'haboob'], mult: 2 },
+  { name: 'The Glass Sea', sky: ['#f08a4a', '#ffd38a'], sand: ['#f2b25a', '#d98a3a', '#b0642a'],
+    story: 'The last stretch crosses the Glass Sea, where lightning once melted the sand into mirrors.\n\nSomething lives beneath it. Grandmother wrote only one word on this page, in red ink: "WYRM."',
+    route: ['heat', 'market', 'storm', 'bandits', 'oasis', 'duneSea', 'wyrm'], mult: 2 }
+];
+const EPILOGUE = 'The gates of Zahra open at dawn. The chest of salt and saffron is delivered, and the old debt is settled.\n\nYou write the final line in the Dune Ledger yourself, in your own hand: "Arrived. All promises kept."';
+
+// ---------- persistence ----------
+let best = 0, saved = 0;
+try { best = +localStorage.getItem('duneledger.best') || 0; saved = +localStorage.getItem('duneledger.ch') || 0; } catch (e) {}
+function save() { try { localStorage.setItem('duneledger.best', best); localStorage.setItem('duneledger.ch', saved); } catch (e) {} }
+
+// ---------- audio ----------
+let actx = null, master = null, muted = false;
+function initAudio() { if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.45; master.connect(actx.destination); } catch (e) { actx = null; } }
+function tone(f, d, type = 'sine', v = 0.2, slide = 0, delay = 0) {
+  if (!actx || muted) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05);
+}
+function noise(d, v = 0.2, freq = 800, delay = 0, q = 1) {
+  if (!actx || muted) return;
+  const t = actx.currentTime + delay, len = Math.floor(actx.sampleRate * d), b = actx.createBuffer(1, len, actx.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < len; i++) a[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = v; s.connect(f); f.connect(g); g.connect(master); s.start(t);
+}
+const SCALE = [293.7, 311.1, 370, 392, 440, 466.2, 554.4, 587.3]; // hijaz-flavoured
+const sfx = {
+  pluck(i = 0) { const f = SCALE[i % 8]; tone(f, 0.35, 'triangle', 0.18); tone(f * 2, 0.15, 'sine', 0.06); },
+  coin() { tone(1318, 0.12, 'square', 0.06); tone(1760, 0.2, 'square', 0.05, 0, 0.06); },
+  drum(delay = 0) { tone(110, 0.25, 'sine', 0.35, -50, delay); noise(0.08, 0.15, 2000, delay); },
+  hurt() { tone(220, 0.4, 'sawtooth', 0.12, -120); noise(0.3, 0.25, 300); },
+  wind() { noise(1.6, 0.25, 500, 0, 0.6); },
+  success() { [0, 2, 4, 7].forEach((k, i) => tone(SCALE[k] * 2, 0.3, 'triangle', 0.12, 0, i * 0.09)); },
+  fanfare() { [0, 3, 4, 7, 4, 7].forEach((k, i) => tone(SCALE[k] * 2, 0.35, 'triangle', 0.13, 0, i * 0.13)); [0, 0.26, 0.52].forEach(d => this.drum(d)); },
+  lose() { [7, 5, 3, 1, 0].forEach((k, i) => tone(SCALE[k], 0.4, 'triangle', 0.13, 0, i * 0.16)); }
+};
+let musicT = 0, musicStep = 0;
+function music(dt) {
+  if (!actx || muted || state !== 'play') return;
+  musicT -= dt; if (musicT > 0) return;
+  musicT = 0.42; musicStep++;
+  if (musicStep % 4 === 0) tone(73.4, 0.5, 'sine', 0.12);
+  if (musicStep % 2 === 0) noise(0.05, 0.05, 3000);
+  if (Math.random() < 0.45) { const f = SCALE[ri(0, 7)] * (Math.random() < 0.3 ? 2 : 1); tone(f, 0.4, 'triangle', 0.045); }
+}
+
+// ---------- canvas scene ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+let caravanY = 400, scroll = 0, scrollV = 0, shake = 0, parts = [], clock = 0, fx = 'none', fxT = 0;
+function lerpCol(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const r = (pa >> 16) + ((pb >> 16) - (pa >> 16)) * t, g = ((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * t, bl = (pa & 255) + ((pb & 255) - (pa & 255)) * t; return `rgb(${r | 0},${g | 0},${bl | 0})`; }
+function drawScene(dt) {
+  const ch = CHAPTERS[chapter] || CHAPTERS[0];
+  const sx = (Math.random() - 0.5) * shake * 14, sy = (Math.random() - 0.5) * shake * 14;
+  ctx.save(); ctx.translate(sx, sy);
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.7); g.addColorStop(0, ch.sky[0]); g.addColorStop(1, ch.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  // sun / moon
+  const sunX = W * 0.78, sunY = H * 0.2;
+  if (ch.night) {
+    for (let i = 0; i < 70; i++) { const x = (i * 137.5) % W, y = (i * 71.3) % (H * 0.5); ctx.fillStyle = `rgba(255,255,240,${0.4 + 0.4 * Math.sin(clock * 2 + i)})`; ctx.fillRect(x, y, 2, 2); }
+    ctx.fillStyle = '#f4eed8'; ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, 7); ctx.fill(); ctx.fillStyle = ch.sky[0]; ctx.beginPath(); ctx.arc(sunX + 14, sunY - 8, 30, 0, 7); ctx.fill();
+  } else {
+    const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 120); sg.addColorStop(0, 'rgba(255,250,220,1)'); sg.addColorStop(0.3, 'rgba(255,230,150,.6)'); sg.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunX, sunY, 120, 0, 7); ctx.fill();
+  }
+  // dunes (3 layers parallax): caravan sits in the gap between event card and hand
+  let cy = H * 0.7;
+  if (!$('table').classList.contains('hidden')) { const a = $('event').getBoundingClientRect(), b = $('bottom').getBoundingClientRect(); if (b.top - a.bottom > 40) cy = Math.min(H * 0.8, a.bottom + (b.top - a.bottom) * 0.62); else cy = b.top - 6; }
+  const base = cy - H * 0.08;
+  ch.sand.forEach((col, li) => {
+    const par = 0.25 + li * 0.35, y0 = base + li * H * 0.08, amp = 26 - li * 5, wl = 260 + li * 120;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-20, H + 20);
+    for (let x = -20; x <= W + 20; x += 10) { const X = x + scroll * par; ctx.lineTo(x, y0 - amp * Math.sin(X / wl) - amp * 0.5 * Math.sin(X / (wl * 0.37) + li)); }
+    ctx.lineTo(W + 20, H + 20); ctx.fill();
+    if (li === 1) drawProps(y0, par);
+  });
+  caravanY = cy; drawCaravan(cy);
+  drawFx(dt);
+  // particles
+  for (const p of parts) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.life -= dt;
+    ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.c;
+    if (p.txt) { ctx.font = `bold ${p.s}px Georgia`; ctx.textAlign = 'center'; ctx.fillText(p.txt, p.x, p.y); }
+    else ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+  }
+  ctx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
+  ctx.restore();
+  if (ch.night) { ctx.fillStyle = 'rgba(10,10,40,.18)'; ctx.fillRect(0, 0, W, H); }
+}
+function drawProps(y0, par) {
+  // palms / rocks passing by
+  for (let k = 0; k < 6; k++) {
+    let x = ((k * 431 - scroll * par) % (W + 400) + W + 400) % (W + 400) - 200;
+    const y = y0 + 6;
+    if (k % 3 === 0) { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 8, y - 30, x + 4, y - 56); ctx.stroke(); ctx.fillStyle = '#3f6a3a'; for (let a = 0; a < 5; a++) { ctx.beginPath(); ctx.ellipse(x + 4 + Math.cos(a * 1.3) * 16, y - 58 + Math.sin(a * 1.3) * 5, 18, 5, a * 1.3, 0, 7); ctx.fill(); } }
+    else if (k % 3 === 1) { ctx.fillStyle = 'rgba(90,60,40,.6)'; ctx.beginPath(); ctx.ellipse(x, y, 22, 10, 0, Math.PI, 0); ctx.fill(); }
+    else { ctx.strokeStyle = 'rgba(240,230,210,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 4, 6, Math.PI, 0); ctx.stroke(); }
+  }
+}
+function drawCamel(x, y, s, phase, load) {
+  const bob = Math.sin(phase) * 2 * (scrollV > 5 ? 1 : 0.2);
+  ctx.save(); ctx.translate(x, y + bob); ctx.scale(s, s);
+  ctx.fillStyle = '#8a5a2a'; ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  const lp = scrollV > 5 ? Math.sin(phase) * 6 : 0;
+  ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-14 + lp, 22); ctx.moveTo(-6, 0); ctx.lineTo(-6 - lp, 22); ctx.moveTo(10, 0); ctx.lineTo(10 + lp, 22); ctx.moveTo(16, 0); ctx.lineTo(16 - lp, 22); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, -4, 22, 11, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-2, -14, 10, 9, 0, 0, 7); ctx.fill();
+  ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(18, -6); ctx.quadraticCurveTo(28, -10, 27, -24); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(31, -26, 7, 4.5, 0.2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a1a0a'; ctx.fillRect(31, -28, 2, 2);
+  if (load) { ctx.fillStyle = load; ctx.fillRect(-12, -26, 18, 10); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-12, -26, 18, 3); }
+  ctx.restore();
+}
+const LOADS = ['#b8402a', '#2a6ab0', '#e0b030', '#4a8a3a', '#8a3ab0', '#d07a2a', '#b8402a', '#2a6ab0'];
+function drawCaravan(y) {
+  const n = Math.max(0, camels), s = Math.min(1.4, Math.max(0.8, W / 700));
+  const startX = W * 0.5 + (n - 1) * 30 * s;
+  for (let i = 0; i < n; i++) drawCamel(startX - i * 60 * s, y, s, clock * 8 + i * 1.3, LOADS[i]);
+  // leader on foot
+  const lx = startX + 48 * s, bob = scrollV > 5 ? Math.abs(Math.sin(clock * 8)) * 3 : 0;
+  ctx.fillStyle = '#f4ecd8'; ctx.beginPath(); ctx.moveTo(lx - 7 * s, y + 22 * s); ctx.lineTo(lx, y - 14 * s - bob); ctx.lineTo(lx + 7 * s, y + 22 * s); ctx.fill();
+  ctx.fillStyle = '#c84a2a'; ctx.beginPath(); ctx.arc(lx, y - 18 * s - bob, 6 * s, 0, 7); ctx.fill();
+  // rope
+  ctx.strokeStyle = 'rgba(60,30,10,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, y - 4 * s); ctx.lineTo(startX + 31 * s, y - 26 * s); ctx.stroke();
+}
+function drawFx(dt) {
+  fxT += dt;
+  if (fx === 'storm') {
+    ctx.fillStyle = 'rgba(170,110,50,.35)'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 120; i++) { const x = ((i * 97 + fxT * 900) % (W + 100)) - 50, y = (i * 53.7) % H; ctx.fillStyle = 'rgba(230,180,110,.6)'; ctx.fillRect(x, y, 22, 2); }
+  } else if (fx === 'heat') {
+    ctx.fillStyle = 'rgba(255,200,120,.15)'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2;
+    for (let k = 0; k < 6; k++) { ctx.beginPath(); const y = H * 0.55 + k * 10; for (let x = 0; x < W; x += 12) ctx.lineTo(x, y + Math.sin(x / 30 + fxT * 4 + k) * 3); ctx.stroke(); }
+  } else if (fx === 'bandits' || fx === 'wyrm') {
+    const y = caravanY - 6;
+    if (fx === 'bandits') for (let k = 0; k < 4; k++) { const x = W * 0.12 + k * 46 + Math.sin(fxT * 3 + k) * 6; ctx.fillStyle = '#2a1408'; ctx.beginPath(); ctx.ellipse(x, y, 20, 9, 0, 0, 7); ctx.fill(); ctx.fillRect(x + 10, y - 22, 5, 16); ctx.beginPath(); ctx.arc(x - 2, y - 18, 6, 0, 7); ctx.fill(); ctx.fillRect(x - 2, y - 34, 2, 14); }
+    else { // wyrm: segmented glass serpent
+      for (let k = 14; k >= 0; k--) { const x = W * 0.15 + k * 26, yy = y - 10 + Math.sin(fxT * 2.5 - k * 0.5) * 30; const r = 22 - k * 0.9; const gg = ctx.createRadialGradient(x - r / 3, yy - r / 3, 2, x, yy, r); gg.addColorStop(0, '#e8fbff'); gg.addColorStop(1, '#3aa0b8'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, yy, r, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ff4a2a'; const hx = W * 0.15, hy = y - 10 + Math.sin(fxT * 2.5) * 30; ctx.beginPath(); ctx.arc(hx - 6, hy - 6, 4, 0, 7); ctx.arc(hx + 6, hy - 6, 4, 0, 7); ctx.fill();
+    }
+  } else if (fx === 'scorp') {
+    for (let k = 0; k < 7; k++) { const x = ((k * 173 + fxT * 40) % W), y = caravanY + 30 + (k % 3) * 10; ctx.fillStyle = '#1a0a08'; ctx.beginPath(); ctx.ellipse(x, y, 9, 5, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#1a0a08'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.quadraticCurveTo(x - 18, y - 16, x - 8, y - 18 + Math.sin(fxT * 6 + k) * 2); ctx.stroke(); }
+  } else if (fx === 'lost') {
+    ctx.fillStyle = 'rgba(255,250,235,.25)'; ctx.fillRect(0, 0, W, H);
+  } else if (fx === 'oasis') {
+    ctx.fillStyle = 'rgba(80,170,210,.75)'; ctx.beginPath(); ctx.ellipse(W * 0.2, caravanY + 30, 120, 14, 0, 0, 7); ctx.fill();
+  } else if (fx === 'market') {
+    for (let k = 0; k < 4; k++) { const x = W * 0.08 + k * 60; ctx.fillStyle = ['#c84a2a', '#2a6ab0', '#e0b030', '#4a8a3a'][k]; ctx.beginPath(); const my = caravanY - 30; ctx.moveTo(x - 26, my); ctx.lineTo(x, my - 18); ctx.lineTo(x + 26, my); ctx.fill(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 22, my, 4, 50); ctx.fillRect(x + 18, my, 4, 50); }
+  }
+}
+function floatText(txt, x, y, c = '#fff3c8', s = 26) { parts.push({ txt, x, y, vx: 0, vy: -40, life: 1.4, max: 1.4, c, s }); }
+function sandBurst(x, y, n, c = '#f2c27a') { for (let i = 0; i < n; i++) parts.push({ x, y, vx: rand(-160, 160), vy: rand(-220, -40), g: 400, life: rand(0.6, 1.2), max: 1.2, c, s: rand(3, 6) }); }
+
+// ---------- game state ----------
+let state = 'title', chapter = 0, leg = 0, camels = 6, gold = 0, score = 0;
+let deck = [], draw = [], discard = [], hand = [], played = [], ev = null, snap = null, nextLegT = 0, mirageReq = null;
+const MAXCAM = 8, HAND_MAX = 7;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function drawCards(n) {
+  for (let i = 0; i < n && hand.length < HAND_MAX; i++) {
+    if (!draw.length) { if (!discard.length) break; draw = shuffle(discard); discard = []; }
+    hand.push(draw.pop());
+  }
+}
+function evReq() {
+  // requirement scaled by chapter multiplier
+  const mult = CHAPTERS[chapter].mult, r = {};
+  const base = ev.mirage ? mirageReq : EVENTS[ev.key].r;
+  for (const k in base) r[k] = base[k] + Math.floor((mult + (ev.boss ? 0 : leg % 2)) / 2);
+  return r;
+}
+function totals() {
+  const t = { g: 0, s: 0, w: 0, c: 0 }; let wild = 0, gp = 0;
+  for (const id of played) { const c = CARDS[id]; for (const k in c.v) { if (k === 'any') wild += c.v[k]; else t[k] += c.v[k]; } if (c.gold) gp += c.gold; }
+  // allocate wild points to shortfalls
+  const r = evReq();
+  for (const k in r) { while (wild > 0 && t[k] < r[k]) { t[k]++; wild--; } }
+  return { t, wild, gp };
+}
+function startChapter(i, fresh) {
+  chapter = i; leg = 0;
+  if (fresh || !snap) { // new run
+    camels = 6; gold = 3; score = 0; deck = START_DECK.slice();
+  }
+  snap = { camels, gold, score, deck: deck.slice() };
+  draw = shuffle(deck.slice()); discard = []; hand = []; played = [];
+  drawCards(5);
+  saved = i; save();
+  const ch = CHAPTERS[i];
+  $('sTitle').textContent = `Chapter ${i + 1}: ${ch.name}`; $('sText').textContent = ch.story; $('bStory').textContent = 'Set out';
+  $('bStory').onclick = () => { initAudio(); beginLeg(); };
+  state = 'story'; show('storyBox'); setUI(false);
+}
+function restoreChapter() { camels = snap.camels; gold = snap.gold; score = snap.score; deck = snap.deck.slice(); const s = snap; startChapter(chapter, false); snap = s; }
+function beginLeg() {
+  const ch = CHAPTERS[chapter];
+  if (leg > 0) drawCards(3);
+  const key = ch.route[leg]; ev = { key, ...EVENTS[key] };
+  if (ev.mirage) { mirageReq = pick([{ w: 2 }, { c: 3 }, { s: 2, w: 1 }, { g: 1, w: 2 }, { c: 1, w: 1 }]); }
+  fx = ev.fx; fxT = 0; scrollV = 0;
+  state = 'play'; show(null); setUI(true);
+  if (ev.fx === 'storm') sfx.wind(); if (ev.fx === 'bandits' || ev.boss) { sfx.drum(); sfx.drum(0.2); sfx.drum(0.4); }
+  if (ev.oasis) { const h = Math.min(MAXCAM - camels, 2); camels += h; drawCards(2); floatText(h ? `+${h} 🐪` : 'Rested', W * 0.5, H * 0.5); sfx.success(); }
+  render();
+}
+function playCard(i) {
+  if (state !== 'play' || ev.market || i < 0 || i >= hand.length) return;
+  const id = hand.splice(i, 1)[0]; played.push(id);
+  const c = CARDS[id];
+  if (c.gold) { gold += c.gold; sfx.coin(); floatText(`+${c.gold} 🪙`, W * 0.5, H * 0.45, '#ffd35a'); }
+  sfx.pluck(played.length + 2);
+  sandBurst(W * 0.5, H * 0.55, 12);
+  render();
+}
+function unplay(i) {
+  if (state !== 'play' || i < 0 || i >= played.length) return;
+  const id = played[i]; if (CARDS[id].gold) return; // merchants can't be taken back
+  played.splice(i, 1); hand.push(id); sfx.pluck(1); render();
+}
+function commit() {
+  if (state !== 'play') return;
+  if (ev.market) { endLeg(0, 0); return; }
+  const r = evReq(), { t, wild } = totals();
+  let miss = 0, spare = wild;
+  for (const k in r) { miss += Math.max(0, r[k] - t[k]); }
+  for (const k in t) spare += Math.max(0, t[k] - (r[k] || 0));
+  if (ev.mirage) floatText('The mirage was: ' + Object.entries(r).map(([k, v]) => SYM[k] + v).join(' '), W / 2, H * 0.35, '#fff', 20);
+  endLeg(miss, spare);
+}
+function endLeg(miss, spare) {
+  const reward = ev.market || ev.oasis ? 0 : 3 + chapter + (ev.boss ? 20 : 0);
+  if (miss > 0) {
+    const lost = Math.min(miss, ev.boss ? 4 : 3);
+    camels -= lost; shake = 1; sfx.hurt(); $('event').classList.add('shake'); setTimeout(() => $('event').classList.remove('shake'), 450);
+    toast(`Missed ${miss}: lost ${lost} 🐪`); sandBurst(W * 0.4, H * 0.7, 30, '#8a5a2a');
+  } else if (!ev.market && !ev.oasis) { toast(ev.boss ? 'The Glass Wyrm shatters!' : `${ev.n} overcome!`); sfx.success(); }
+  if (!ev.market && !ev.oasis) {
+    const g = reward + spare * 1 - (miss > 0 ? Math.floor(reward / 2) : 0);
+    gold += Math.max(0, g); score += Math.max(0, g) * 10 + (miss ? 0 : 50 + chapter * 10);
+    if (g > 0) { floatText(`+${g} 🪙`, W * 0.6, H * 0.5, '#ffd35a'); setTimeout(sfx.coin, 150); }
+  }
+  discard.push(...played); played = [];
+  updHud();
+  if (camels <= 0) { camels = 0; state = 'dead'; setTimeout(gameOver, 900); render(); return; }
+  leg++;
+  state = 'travel'; nextLegT = 1.6; fx = 'none'; render();
+  if (leg >= CHAPTERS[chapter].route.length) { setTimeout(chapterDone, 1400); }
+}
+function chapterDone() {
+  const bonus = camels * 40; score += bonus;
+  if (score > best) best = score;
+  sfx.fanfare();
+  if (chapter + 1 >= CHAPTERS.length) {
+    score += gold * 5; if (score > best) best = score; saved = 0; save();
+    $('sTitle').textContent = 'Epilogue: The Gates of Zahra'; $('sText').textContent = EPILOGUE + `\n\nCamels home: ${camels} · Gold: ${gold}\nFinal score: ${score}  (best ${best})`;
+    $('bStory').textContent = 'Back to title'; $('bStory').onclick = goTitle;
+    state = 'win'; show('storyBox'); setUI(false); confetti(); return;
+  }
+  save();
+  snap = null; deck = deck.slice();
+  const keep = { camels: Math.min(MAXCAM, camels + 1), gold, score, deck };
+  camels = keep.camels; snap = keep;
+  state = 'between'; startChapter(chapter + 1, false);
+  $('sText').textContent = `Chapter ${chapter} complete. Camel bonus +${bonus}. A new camel joins the string.\n\n` + CHAPTERS[chapter].story;
+}
+function confetti() { for (let i = 0; i < 80; i++) parts.push({ x: rand(0, W), y: -10, vx: rand(-40, 40), vy: rand(60, 200), life: 3, max: 3, c: pick(LOADS), s: rand(4, 8) }); }
+function gameOver() {
+  if (score > best) best = score; save(); sfx.lose();
+  $('oTitle').textContent = 'The sands win this time';
+  $('oText').textContent = `Your last camel sat down in the sand on leg ${leg + 1} of "${CHAPTERS[chapter].name}".\nScore: ${score}`;
+  $('oBest').textContent = `Best: ${best}`; state = 'over'; show('over'); setUI(false);
+}
+function buy(id) {
+  const c = CARDS[id], cost = c.cost || 4;
+  if (gold < cost) { toast('Not enough 🪙'); return; }
+  gold -= cost; deck.push(id); discard.push(id); sfx.coin(); toast(`Bought ${c.n}`);
+  ev.offers = ev.offers.filter(x => x !== id); render();
+}
+function buyCamel() { if (gold < 6 || camels >= MAXCAM) return; gold -= 6; camels++; sfx.coin(); render(); }
+
+// ---------- rendering UI ----------
+function cardHTML(id, idx, extra = '') {
+  const c = CARDS[id];
+  const vals = c.v.any ? `✱${c.v.any}` : c.gold ? `+${c.gold}🪙` : Object.entries(c.v).map(([k, v]) => SYM[k].repeat(v)).join('');
+  return `<button class="cd ${c.wild ? 'wild' : ''} ${c.gcard ? 'gold' : ''}" ${extra} data-i="${idx}"><span class="k">${idx < 9 ? idx + 1 : ''}</span><span class="nm">${c.n}</span><span class="ic">${c.ic}</span><span class="vl">${vals}</span></button>`;
+}
+function render() {
+  updHud();
+  if (!ev) return;
+  $('evTitle').textContent = (ev.boss ? '⚠ ' : '') + ev.n; $('evText').textContent = ev.t;
+  const mk = $('market');
+  if (ev.market) {
+    if (!ev.offers) ev.offers = shuffle(SHOP.slice()).slice(0, 4);
+    $('reqs').innerHTML = `<span class="req">🪙 ${gold}</span>`;
+    $('evReward').textContent = 'Tap a card to buy it for your deck.';
+    mk.classList.remove('hidden');
+    mk.innerHTML = ev.offers.map((id, k) => cardHTML(id, k, '').replace('<span class="k">' + (k + 1) + '</span>', `<span class="price">${CARDS[id].cost || 4}🪙</span>`)).join('') + `<button class="cd gold" id="camelBuy"><span class="nm">Camel</span><span class="ic">🐪</span><span class="vl">+1</span><span class="price">6🪙</span></button>`;
+    mk.querySelectorAll('.cd[data-i]').forEach(b => b.onclick = () => buy(ev.offers[+b.dataset.i]));
+    $('camelBuy').onclick = buyCamel; $('camelBuy').disabled = gold < 6 || camels >= MAXCAM;
+    $('hand').innerHTML = ''; $('bCommit').textContent = 'Leave market ➜';
+  } else {
+    mk.classList.add('hidden');
+    const r = evReq(), { t } = totals();
+    if (ev.oasis) { $('reqs').innerHTML = '<span class="req met">Rest: +2 🐪, +2 cards</span>'; $('evReward').textContent = ''; }
+    else if (ev.mirage) { $('reqs').innerHTML = `<span class="req">❓ hidden</span>` + `<span class="req">${played.length} cards played</span>`; $('evReward').textContent = `Reward ${3 + chapter}🪙 · the mirage needs 2-3 points of something`; }
+    else {
+      $('reqs').innerHTML = Object.entries(r).map(([k, v]) => `<span class="req ${t[k] >= v ? 'met' : ''}" title="${SYMN[k]}">${SYM[k]} ${Math.min(t[k], 99)}/${v}</span>`).join('');
+      $('evReward').textContent = `Reward ${3 + chapter + (ev.boss ? 20 : 0)}🪙 +1🪙 per spare point · each missing point costs a 🐪`;
+    }
+    $('hand').innerHTML = hand.map((id, k) => cardHTML(id, k)).join('');
+    $('hand').querySelectorAll('.cd').forEach(b => b.onclick = () => playCard(+b.dataset.i));
+    $('bCommit').textContent = state === 'play' ? 'Travel on ➜' : '…';
+  }
+  const route = CHAPTERS[chapter].route, nk = route[leg + 1];
+  $('next').textContent = nk ? `Next on the road: ${EVENTS[nk].mirage ? 'something shimmering' : EVENTS[nk].n}` : 'Next: end of the chapter';
+  $('bCommit').disabled = state !== 'play';
+  // played pile shown as small chips under the event
+  if (played.length && !ev.market) $('evReward').innerHTML += `<br>Played: ` + played.map((id, k) => `<a href="#" data-u="${k}" style="color:#a8431a">${CARDS[id].ic}</a>`).join(' ') + ' <span class="small">(tap to take back)</span>';
+  $('evReward').querySelectorAll('a[data-u]').forEach(a => a.onclick = e => { e.preventDefault(); unplay(+a.dataset.u); });
+}
+function updHud() {
+  $('hCh').textContent = `Ch ${chapter + 1} · Leg ${Math.min(leg + 1, CHAPTERS[chapter].route.length)}/${CHAPTERS[chapter].route.length}`;
+  $('hCam').textContent = camels; $('hGold').textContent = gold; $('hScore').textContent = score;
+}
+let toastT = 0;
+function toast(s, t = 1.6) { $('toast').textContent = s; $('toast').style.opacity = 1; toastT = t; }
+function show(id) { ['title', 'storyBox', 'pause', 'over'].forEach(o => $(o).classList.toggle('hidden', o !== id)); }
+function setUI(on) { ['hud', 'topBtns', 'table'].forEach(i => $(i).classList.toggle('hidden', !on)); }
+function goTitle() {
+  state = 'title'; ev = null; fx = 'none'; setUI(false); show('title'); $('tBest').textContent = best;
+  $('bCont').classList.toggle('hidden', !(saved > 0)); $('contN').textContent = saved + 1;
+}
+let pausedFrom = null;
+function togglePause() {
+  if (state === 'paused') { state = pausedFrom; show(null); setUI(true); return; }
+  if (state === 'play' || state === 'travel') { pausedFrom = state; state = 'paused'; show('pause'); }
+}
+
+$('bStart').onclick = () => { initAudio(); snap = null; startChapter(0, true); };
+$('bCont').onclick = () => { initAudio(); snap = null; const c = saved; startChapter(0, true); // rebuild a fair deck for later chapters
+  deck = START_DECK.concat(['veteran', 'pavilion', 'cistern', 'chart'].slice(0, c)); camels = 6; gold = 4 + c * 3; snap = null; startChapter(c, false); };
+$('bResume').onclick = togglePause; $('bQuit').onclick = goTitle; $('bHome').onclick = goTitle;
+$('bRetry').onclick = () => { initAudio(); restoreChapter(); };
+$('bCommit').onclick = commit;
+$('bPause').onclick = togglePause;
+$('bMute').onclick = () => { muted = !muted; $('bMute').classList.toggle('off', muted); };
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') { $('bMute').click(); return; }
+  if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
+  const enter = e.code === 'Enter' || e.code === 'Space';
+  if (state === 'title' && enter) { e.preventDefault(); $('bStart').click(); return; }
+  if ((state === 'story' || state === 'win' || state === 'between') && enter) { e.preventDefault(); $('bStory').click(); return; }
+  if (state === 'over' && enter) { e.preventDefault(); $('bRetry').click(); return; }
+  if (state !== 'play') return;
+  if (/^Digit[1-9]$/.test(e.code)) { const n = +e.code.slice(5) - 1; if (ev.market) { if (ev.offers[n]) buy(ev.offers[n]); } else playCard(n); }
+  if (e.code === 'Backspace' && played.length) unplay(played.length - 1);
+  if (enter) { e.preventDefault(); commit(); }
+});
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state !== 'paused') {
+    clock += dt;
+    if (state === 'travel') {
+      scrollV = Math.min(260, scrollV + 600 * dt); nextLegT -= dt;
+      if (nextLegT <= 0 && leg < CHAPTERS[chapter].route.length) beginLeg();
+    } else scrollV = Math.max(0, scrollV - 500 * dt);
+    if (state === 'title') scrollV = 60;
+    scroll += scrollV * dt;
+    shake = Math.max(0, shake - dt * 2);
+    music(dt);
+  }
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+  drawScene(state === 'paused' ? 0 : dt);
+}
+window.__autoPause = () => { if (state === 'play' || state === 'travel') togglePause(); };
+window.__dune = {
+  get state() { return state; }, get chapter() { return chapter + 1; }, get leg() { return leg + 1; }, get camels() { return camels; }, get gold() { return gold; }, get score() { return score; },
+  hand: () => hand.map(id => CARDS[id].n), event: () => ev && { n: ev.n, req: ev.market ? null : evReq() },
+  goto(n) { initAudio(); snap = null; startChapter(0, true); deck = START_DECK.concat(['veteran', 'pavilion', 'cistern', 'chart', 'sabre'].slice(0, n - 1)); snap = null; startChapter(Math.max(0, Math.min(5, n - 1)), false); beginLeg(); return chapter + 1; },
+  play: i => playCard(i), commit, addGold: g => (gold += g, render(), gold),
+  // greedy auto-player for tests: play cards that help, then travel on
+  auto() {
+    if (state !== 'play') return state;
+    if (!ev.market) {
+      let changed = true;
+      while (changed) { changed = false; const r = evReq(), { t } = totals(); for (let i = 0; i < hand.length; i++) { const c = CARDS[hand[i]]; if (c.gold || c.v.any || Object.keys(c.v).some(k => (r[k] || 0) > t[k]) || (ev.mirage && played.length < 3)) { playCard(i); changed = true; break; } } }
+    }
+    commit(); return state;
+  }
+};
+goTitle();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
