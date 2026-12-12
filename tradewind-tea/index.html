@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tradewind Tea</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0e3a52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Tradewind Tea: race a 19th-century tea clipper along six trade routes. Read the wind, trim your sails, tack past reefs, pirates and storms. Sail live with other captains.">
+<link rel="icon" href="data:,">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#0e3a52;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;color:#fbf3df}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{touch-action:manipulation;font-family:inherit}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,40,60,.45),rgba(4,16,28,.88));z-index:20;box-sizing:border-box}
+.overlay.show{display:flex}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto;
+  background:linear-gradient(170deg,rgba(250,238,210,.98),rgba(228,206,160,.98));color:#3a2410;border:4px solid #7a4a1e;border-radius:18px;
+  box-shadow:0 0 0 3px #e8c27a inset,0 10px 0 rgba(0,0,0,.35);padding:16px 20px;max-width:580px;width:100%;box-sizing:border-box;text-align:center}
+h1{margin:2px 0 0;font-size:clamp(34px,8.5vw,60px);color:#8b1e2b;text-shadow:2px 2px 0 #e8c27a,4px 4px 0 rgba(0,0,0,.2);line-height:1.05;letter-spacing:1px;font-style:italic}
+h2{margin:4px 0 8px;font-size:clamp(22px,5vw,30px);color:#8b1e2b}
+p{margin:6px 0;line-height:1.4;font-size:15px}
+.sub{color:#6b4a22;font-style:italic}
+.btn{display:inline-block;margin:6px 5px;padding:12px 24px;min-height:48px;border-radius:999px;border:0;cursor:pointer;font-size:18px;font-weight:bold;
+  background:linear-gradient(180deg,#c0392b,#8b1e2b);color:#fff6e0;box-shadow:0 4px 0 #4a0e16}
+.btn.alt{background:linear-gradient(180deg,#2a6f97,#174a6b);box-shadow:0 4px 0 #0a2638}
+.btn:active{transform:translateY(2px)}
+table{margin:8px auto;border-collapse:collapse;font-size:14px}
+td{padding:2px 8px;text-align:left}
+td:first-child{color:#8b1e2b;font-weight:bold;text-align:right;white-space:nowrap}
+#nameIn{padding:10px 14px;border-radius:12px;border:2px solid #7a4a1e;background:#fffaf0;color:#3a2410;width:200px;text-align:center;font-weight:bold;box-sizing:border-box}
+.sw{display:inline-block;width:36px;height:36px;border-radius:50%;margin:3px;cursor:pointer;border:3px solid rgba(60,30,10,.3);vertical-align:middle;box-sizing:border-box;padding:0}
+.sw.sel{border-color:#3a2410;box-shadow:0 0 0 3px #e8c27a}
+.sw.lock{opacity:.25;cursor:default}
+.ups{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.up{flex:1 1 140px;max-width:180px;min-height:110px;padding:12px;border-radius:14px;cursor:pointer;background:#fff7e4;border:3px solid #2a6f97;color:#3a2410;font-size:14px}
+.up b{display:block;font-size:17px;color:#174a6b;margin-bottom:4px}
+.up i{display:block;color:#8b1e2b;font-style:normal;font-weight:bold;letter-spacing:2px;margin-top:6px}
+.up:hover{background:#fdeec8}
+#topBtns{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:15;display:none;gap:8px}
+body.playing #topBtns{display:flex}
+#topBtns button{width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,246,224,.7);background:rgba(10,30,45,.55);color:#fff;font-size:19px;cursor:pointer;padding:0}
+#touch{display:none}
+body.touch.playing #touch{display:block}
+#joy{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;z-index:12;
+  background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.05));border:3px solid rgba(255,246,224,.4);touch-action:none}
+#knob{position:absolute;left:39px;top:39px;width:52px;height:52px;border-radius:50%;background:rgba(232,194,122,.6);border:2px solid rgba(255,255,255,.75);pointer-events:none}
+.tb{position:fixed;right:calc(20px + env(safe-area-inset-right));width:70px;height:62px;border-radius:18px;z-index:12;touch-action:none;
+  background:rgba(23,74,107,.55);border:3px solid rgba(255,246,224,.7);color:#fff;font-weight:bold;font-size:14px;padding:0;line-height:1.1}
+#tOut{bottom:calc(96px + env(safe-area-inset-bottom))}
+#tIn{bottom:calc(22px + env(safe-area-inset-bottom))}
+#toast{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:14;pointer-events:none;font-weight:bold;font-size:clamp(18px,4.5vw,32px);
+  color:#ffe9a8;text-shadow:0 0 10px rgba(0,0,0,.85),0 3px 0 #3a2410;opacity:0;transition:opacity .3s;text-align:center;width:92%;font-style:italic}
+</style>
+<script>
+/* iOS / touch hardening: audio unlock+resume, no zoom/scroll, safe-area insets, rotation resize */
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="topBtns"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<div id="touch">
+  <div id="joy"><div id="knob"></div></div>
+  <button class="tb" id="tOut">▲<br>EASE</button>
+  <button class="tb" id="tIn">▼<br>HAUL</button>
+</div>
+<div id="toast"></div>
+
+<div class="overlay show" id="title"><div class="card">
+  <h1>Tradewind Tea</h1>
+  <p class="sub">Canton to London, 1866. The first tea of the season fetches a fortune.</p>
+  <p>Race your clipper through <b>6 trade routes</b>: round every buoy and reach port before the clock runs out. Grab floating <b>tea chests</b>, earn XP, pick upgrades between routes and unlock new sail colours.</p>
+  <table>
+    <tr><td>Steer</td><td>A / D or ← → · hold mouse to steer toward it · joystick</td></tr>
+    <tr><td>Trim sails</td><td>W ease out / S haul in · mouse wheel · EASE / HAUL</td></tr>
+    <tr><td>Horn</td><td>Space</td></tr>
+    <tr><td>Pause / Mute</td><td>P or Esc / M · ⏸ ♪</td></tr>
+  </table>
+  <p><b>Wind:</b> you can't sail straight into it, so zig-zag (tack). Keep the trim marker in the <span style="color:#2a7a3a"><b>green zone</b></span> of the gauge for full speed. Grab a golden <b>trade horn</b> and every online captain gets a tailwind gust!</p>
+  <p><input id="nameIn" maxlength="12" placeholder="Captain's name" autocomplete="off"></p>
+  <div id="swatches"></div>
+  <p id="tNet" class="sub">Connecting…</p>
+  <p class="sub" id="tBest"></p>
+  <button class="btn" id="bStart">Set Sail</button>
+</div></div>
+
+<div class="overlay" id="upg"><div class="card">
+  <h2 id="uTitle">Port reached!</h2>
+  <p id="uInfo"></p>
+  <p class="sub">Choose one refit for the next route:</p>
+  <div class="ups" id="uCards"></div>
+</div></div>
+
+<div class="overlay" id="pause"><div class="card">
+  <h2>Anchored</h2><p>The crew is taking tea.</p>
+  <button class="btn" id="bResume">Resume</button> <button class="btn alt" id="bQuit">New Voyage</button>
+</div></div>
+
+<div class="overlay" id="over"><div class="card">
+  <h2 id="oTitle">Voyage over</h2>
+  <p id="oInfo"></p>
+  <button class="btn" id="bRestart">New Voyage</button>
+</div></div>
+
+<div class="overlay" id="win"><div class="card">
+  <h1 style="font-size:clamp(28px,7vw,48px)">Winner of the Great Tea Race!</h1>
+  <p id="wInfo"></p>
+  <p class="sub">The endless trading season awaits: harder routes, more pirates, bigger cargo.</p>
+  <button class="btn" id="bEndless">Sail the Season</button> <button class="btn alt" id="bAgain">New Voyage</button>
+</div></div>
+
+<script>
+'use strict';
+const SB_URL = 'https://fxaudfluqfkplnjyqylv.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4YXVkZmx1cWZrcGxuanlxeWx2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NjczNTIsImV4cCI6MjEwOTI0MzM1Mn0.IzD6AGIz5NHnoeWGpQP28IySiugtvQL-WZZLqwNa_xI';
+const ROOM = 'tradewind-tea-room';
+const myId = Math.random().toString(36).slice(2, 10);
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const angN = a => { a %= TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; return a; };
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+function rng(seed){ let s = seed >>> 0; return () => { s += 0x6D2B79F5; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function segDist(px, py, ax, ay, bx, by){ const dx = bx-ax, dy = by-ay, l = dx*dx+dy*dy || 1; const t = clamp(((px-ax)*dx+(py-ay)*dy)/l, 0, 1); return dist(px, py, ax+dx*t, ay+dy*t); }
+const MOBILE = matchMedia('(pointer:coarse)').matches;
+
+// ---------- persistent ----------
+let best = 0, capXP = 0, capLvl = 1, colorIdx = 0, myNameStr = '';
+try { const s = JSON.parse(localStorage.getItem('tradewind-tea') || '{}'); best = s.best||0; capXP = s.xp||0; capLvl = s.lvl||1; colorIdx = s.col||0; myNameStr = s.name||''; } catch(e){}
+function save(){ try { localStorage.setItem('tradewind-tea', JSON.stringify({ best, xp:capXP, lvl:capLvl, col:colorIdx, name:myNameStr })); } catch(e){} }
+const myName = () => myNameStr || 'Captain';
+const xpNeed = l => 80 + l * 50;
+
+const COLORS = [
+  { n:'Teak', hull:'#6b3b1f', sail:'#f6eedb' }, { n:'Ebony', hull:'#26221f', sail:'#ffffff' },
+  { n:'Crimson', hull:'#8b1e2b', sail:'#ffe9d0' }, { n:'Jade', hull:'#1f6b4f', sail:'#e8fff1' },
+  { n:'Royal', hull:'#1d3b8b', sail:'#fff6c8' }, { n:'Saffron', hull:'#a0621a', sail:'#ffd36b' },
+  { n:'Plum', hull:'#5b2a6b', sail:'#f4dcff' }, { n:'Gilded', hull:'#3a2a10', sail:'#ffd700' } ];
+
+const UPS = {
+  hull:   { n:'Copper Sheathing', d:'+25 max hull' },
+  canvas: { n:'Extra Canvas', d:'+8% top speed' },
+  helm:   { n:'Old Salt Helmsman', d:'+15% turning' },
+  trim:   { n:"Bosun's Whistle", d:'Crew auto-trims sails' },
+  oak:    { n:'Oak Bulwarks', d:'-15% damage taken' },
+  broker: { n:'Tea Broker', d:'+25% chest value' },
+  charm:  { n:'Lucky Compass', d:'+7% route time' },
+  repair: { n:'Ship Carpenter', d:'Repairs hull while sailing' },
+  chaser: { n:'Bow Chaser', d:'Auto-cannon fires at pirates' } };
+let ups = {};
+const U = k => ups[k] || 0;
+
+const ROUTES = [
+  { name:'Canton Harbour', sub:'Learn the wind. Keep your trim in the green.', n:5, junks:6, islands:7, rocks:0, squalls:0, pirates:0, sea:['#1d7891','#0e4a63'], ws:1, shift:.2 },
+  { name:'Monsoon Strait', sub:'Squalls swing the wind around!', n:6, junks:2, islands:5, rocks:0, squalls:6, pirates:0, sea:['#2e6168','#163a42'], ws:1.05, shift:.45, monsoon:true },
+  { name:'Coral Shoals', sub:'Thread the reefs. Rocks crack hulls.', n:7, junks:0, islands:4, rocks:80, squalls:0, pirates:0, sea:['#1ba7a8','#0b6f80'], ws:1, shift:.25 },
+  { name:'Pirate Archipelago', sub:'Black-sailed brigs hunt tea clippers.', n:7, junks:0, islands:13, rocks:10, squalls:0, pirates:4, sea:['#1d527d','#0d2c4f'], ws:1.05, shift:.3 },
+  { name:'Cape of Storms', sub:'Meet the big rollers bow-on, never broadside.', n:7, junks:0, islands:3, rocks:18, squalls:3, pirates:0, waves:true, sea:['#2b4058','#111c2c'], ws:1.25, shift:.4, storm:true },
+  { name:'The Great Tea Race', sub:'Beat the rival clipper Ariadne to London!', n:9, junks:2, islands:7, rocks:22, squalls:2, pirates:2, rival:true, sea:['#3a6d90','#183350'], ws:1.1, shift:.3 } ];
+function routeDef(i){
+  if (i < ROUTES.length) return ROUTES[i];
+  const L = i - ROUTES.length + 1, r = rng(i * 7919);
+  const names = ['Spice Run','Jade Passage','Monsoon Return','Silver Shoals','Typhoon Alley','Opium Coast','Clipper Way','Pearl Banks'];
+  return { name:'Season Voyage ' + L + ': ' + names[(i*3) % names.length], sub:'The season gets fiercer with every voyage.', n:7 + Math.min(3, L), junks:2,
+    islands:6 + (r()*6|0), rocks:20 + (r()*40|0), squalls:2 + (r()*3|0), pirates:2 + Math.min(5, L), waves:r() < .4, rival:L % 3 === 0,
+    sea:[['#1d7891','#0e4a63'],['#2b4058','#111c2c'],['#1d527d','#0d2c4f'],['#2e6168','#163a42']][L % 4], ws:1.1 + Math.min(.3, L*.04), shift:.4, monsoon:r() < .5, storm:r() < .3, tight:Math.min(.25, L*.04) };
+}
+
+// ---------- audio ----------
+let AC = null, master = null, waveG = null, noiseBuf = null, muted = false, musicT = 0, musicI = 0;
+function audioInit(){
+  if (AC) { try { AC.resume(); } catch(e){} return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = muted ? 0 : .5; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+    waveG = AC.createGain(); waveG.gain.value = .03; src.connect(f); f.connect(waveG); waveG.connect(master); src.start();
+  } catch(e){ AC = null; }
+}
+function tone(freq, dur, type, vol, slide, delay){
+  if (!AC) return; const t = AC.currentTime + (delay||0);
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .15, t + .01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+}
+function noise(dur, vol, freq, type){
+  if (!AC) return; const t = AC.currentTime; const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = AC.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.value = freq || 800; const g = AC.createGain();
+  g.gain.setValueAtTime(vol || .3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+const SFX = {
+  bell(){ tone(1046, 1.2, 'sine', .18); tone(1568, .9, 'sine', .08); tone(2093, .6, 'triangle', .04); },
+  horn(v){ tone(110, .9, 'sawtooth', .07*(v||1)); tone(165, .9, 'sawtooth', .05*(v||1)); },
+  chest(){ tone(660, .12, 'triangle', .14); tone(990, .18, 'triangle', .12, 0, .07); },
+  crash(){ noise(.45, .5, 600); tone(70, .3, 'square', .1, -30); },
+  splash(){ noise(.35, .2, 2000, 'highpass'); },
+  cannon(){ noise(.6, .45, 300); tone(55, .4, 'sine', .25, -20); },
+  level(){ [523,659,784,1046].forEach((f,i) => tone(f, .25, 'triangle', .13, 0, i*.09)); },
+  gust(){ noise(1.4, .25, 900, 'bandpass'); tone(330, .8, 'sine', .05, 300); },
+  port(){ [392,494,587,784,988].forEach((f,i) => tone(f, .35, 'triangle', .13, 0, i*.11)); },
+  lose(){ [392,330,262,196].forEach((f,i) => tone(f, .4, 'sawtooth', .07, 0, i*.18)); } };
+const SHANTY = [392,0,392,440,494,0,440,392,330,0,294,330,392,0,0,0, 392,0,392,440,494,0,587,523,494,0,440,0,392,0,0,0];
+function setMute(m){ muted = m; if (master) master.gain.value = m ? 0 : .5; $('bMute').textContent = m ? '🔇' : '♪'; }
+
+// ---------- game state ----------
+let state = 'title', routeIdx = 0, score = 0, tLeft = 0, tTotal = 0, gameT = 0;
+let R = null, cps = [], cpI = 0, islands = [], rocks = [], junks = [], squalls = [], pirates = [], balls = [], chests = [], horns = [], rival = null;
+let baseWd = 0, wd = 0, ws = 1, wsEff = 1, wdEff = 0, gustT = 0, gustSide = 1, shiftT = 0;
+let wave = null, routeStartT = 0;
+const ship = { x:0, y:0, h:0, spd:0, vx:0, vy:0, trim:.5, hp:100, maxHp:100, inv:0, waveP:0, chaserCd:0, eff:1, a:0 };
+let particles = [], wakes = [], wakeT = 0, shakeT = 0, shakeM = 0, flashT = 0, toastT = 0, introT = 0;
+const cam = { x:0, y:0, z:1 };
+const keys = {};
+let autoPilot = false, joyH = null, mouseSteer = null, trimHold = 0;
+let touchUI = MOBILE;
+const maxSpd = () => 230 * (1 + .08*U('canvas'));
+
+function toast(msg, t){ const el = $('toast'); el.textContent = msg; el.style.opacity = 1; toastT = t || 2.4; }
+function shake(m, t){ shakeM = Math.max(shakeM, m); shakeT = Math.max(shakeT, t || .3); }
+
+function buildRoute(i){
+  R = routeDef(i); const r = rng(1000 + i * 131);
+  const dir = r() * TAU; cps = []; let x = 0, y = 0;
+  for (let k = 0; k < R.n; k++){
+    const a = dir + (r() - .5) * 1.9, d = 650 + r() * 350; x += Math.cos(a) * d; y += Math.sin(a) * d;
+    cps.push({ x, y, r: k === R.n-1 ? 115 : 70, port: k === R.n-1, done:false });
+  }
+  const pts = [{ x:0, y:0 }, ...cps];
+  const segD = (px, py) => { let m = 1e9; for (let k = 0; k < pts.length-1; k++) m = Math.min(m, segDist(px, py, pts[k].x, pts[k].y, pts[k+1].x, pts[k+1].y)); return m; };
+  let minX = 0, maxX = 0, minY = 0, maxY = 0; for (const p of pts){ minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  minX -= 900; maxX += 900; minY -= 900; maxY += 900;
+  islands = [];
+  for (let tries = 0; islands.length < R.islands && tries < 600; tries++){
+    const rad = 90 + r() * 170; const ix = lerp(minX, maxX, r()), iy = lerp(minY, maxY, r());
+    if (segD(ix, iy) < rad + 150) continue;
+    if (islands.some(o => dist(o.x, o.y, ix, iy) < o.r + rad + 60)) continue;
+    const pts2 = [], nn = 26; for (let q = 0; q < nn; q++){ const a = q / nn * TAU; pts2.push([Math.cos(a), Math.sin(a), .82 + r() * .3]); }
+    islands.push({ x:ix, y:iy, r:rad, pts:pts2, palms:Array.from({ length:2 + (r()*4|0) }, () => [(r()-.5)*rad*.9, (r()-.5)*rad*.9]), hut:r() < .5 });
+  }
+  // a port town on the final island-ish shore: drawn at final checkpoint
+  rocks = [];
+  for (let tries = 0; rocks.length < R.rocks && tries < 3000; tries++){
+    const k = r() * (pts.length - 1) | 0, t = r(); const a = pts[k], b = pts[k+1];
+    const nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1; const off = (r() < .5 ? -1 : 1) * (70 + r() * 420);
+    const rx = lerp(a.x, b.x, t) + nx / nl * off, ry = lerp(a.y, b.y, t) + ny / nl * off, rr = 14 + r() * 26;
+    if (segD(rx, ry) < rr + 60) continue; if (dist(rx, ry, 0, 0) < 200) continue;
+    if (cps.some(c => dist(c.x, c.y, rx, ry) < c.r + rr + 40)) continue;
+    if (islands.some(o => dist(o.x, o.y, rx, ry) < o.r + rr)) continue;
+    rocks.push({ x:rx, y:ry, r:rr, ph:r()*TAU });
+  }
+  junks = []; for (let k = 0; k < R.junks; k++){ const c = cps[k % cps.length]; const a = r() * TAU; junks.push({ x:c.x + Math.cos(a)*300, y:c.y + Math.sin(a)*300, h:r()*TAU, spd:40 + r()*30, turn:(r()-.5)*.3 }); }
+  squalls = []; for (let k = 0; k < R.squalls; k++){ const c = cps[(r() * cps.length) | 0]; squalls.push({ x:c.x + (r()-.5)*800, y:c.y + (r()-.5)*800, r:200 + r()*130, vx:(r()-.5)*60, vy:(r()-.5)*60, rot:(r() < .5 ? -1 : 1) * (.8 + r()*1.2), ph:r()*TAU }); }
+  pirates = []; for (let k = 0; k < R.pirates; k++){ const c = cps[1 + (k * 2) % (cps.length - 1)]; const a = r() * TAU; pirates.push({ x:c.x + Math.cos(a)*450, y:c.y + Math.sin(a)*450, h:r()*TAU, hp:3, cd:2 + r()*2, spd:0, home:{ x:c.x, y:c.y } }); }
+  chests = [];
+  for (let k = 0; k < pts.length - 1; k++){
+    const a = pts[k], b = pts[k+1], cnt = 3 + (r()*3|0);
+    for (let q = 0; q < cnt; q++){ const t = (q + .5 + (r()-.5)*.5) / cnt; const nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1; const off = (r()-.5) * 380;
+      const cx = lerp(a.x, b.x, t) + nx/nl*off, cy = lerp(a.y, b.y, t) + ny/nl*off;
+      if (islands.some(o => dist(o.x, o.y, cx, cy) < o.r + 30) || rocks.some(o => dist(o.x, o.y, cx, cy) < o.r + 30)) continue;
+      chests.push({ x:cx, y:cy, ph:r()*TAU, gold:false }); }
+  }
+  horns = []; spawnHorn(r);
+  baseWd = dir + Math.PI/2 * (r() < .5 ? -1 : 1) + (r() - .5) * .8; wd = baseWd; ws = R.ws;
+  wave = R.waves ? { dir: baseWd, spacing: 300, speed: 95 } : null;
+  let len = 0; for (let k = 0; k < pts.length-1; k++) len += dist(pts[k].x, pts[k].y, pts[k+1].x, pts[k+1].y);
+  tTotal = Math.round((len / 150 * 1.55 + 25) * (1 + .07*U('charm')) * (1 - (R.tight||0)));
+  rival = R.rival ? { x:-60, y:50, h:dir, cp:0, spd:0, done:false, prog:0 } : null;
+}
+function spawnHorn(r){
+  r = r || Math.random; const pts = [{ x:0, y:0 }, ...cps];
+  const k = Math.min(pts.length - 2, cpI + (r() * Math.min(2, pts.length - 1 - cpI) | 0));
+  const a = pts[k], b = pts[k+1], t = .3 + r() * .4;
+  horns.push({ x:lerp(a.x, b.x, t) + (r()-.5)*160, y:lerp(a.y, b.y, t) + (r()-.5)*160, ph:0 });
+}
+
+function startRoute(i){
+  routeIdx = i; cpI = 0; buildRoute(i);
+  Object.assign(ship, { x:0, y:0, h:Math.atan2(cps[0].y, cps[0].x), spd:60, vx:0, vy:0, trim:.5, inv:1.5, waveP:0 });
+  ship.maxHp = 100 + 25*U('hull'); if (i === 0 || ship.hp <= 0) ship.hp = ship.maxHp; else ship.hp = Math.min(ship.maxHp, ship.hp + ship.maxHp*.5);
+  tLeft = tTotal; gameT = 0; particles = []; wakes = []; balls = []; gustT = 0; shiftT = 8;
+  cam.x = ship.x; cam.y = ship.y;
+  state = 'play'; showOv(null); document.body.classList.add('playing');
+  introT = 3.2; toast((i < ROUTES.length ? 'Route ' + (i+1) + ': ' : '') + R.name, 3);
+  SFX.horn(); trackPresence();
+}
+function showOv(id){ ['title','upg','pause','over','win'].forEach(o => $(o).classList.toggle('show', o === id)); }
+
+function addScore(v){ score += Math.round(v * (1 + .1 * Math.max(0, routeIdx - 5))); }
+function addXP(v){
+  capXP += v;
+  while (capXP >= xpNeed(capLvl)){ capXP -= xpNeed(capLvl); capLvl++; SFX.level(); toast('Captain level ' + capLvl + '!' + (capLvl <= 8 ? ' New colours: ' + COLORS[capLvl-1].n : ''), 2.6); burst(ship.x, ship.y, 30, '#ffe9a8', 220); }
+}
+
+function polar(a){ // a = angle from wind source, 0..PI
+  const d = a * 180 / Math.PI; const T = [[0,.04],[32,.07],[45,.62],[70,.92],[100,1],[135,.93],[160,.8],[180,.72]];
+  for (let i = 1; i < T.length; i++) if (d <= T[i][0]){ const p = T[i-1], q = T[i]; return lerp(p[1], q[1], (d - p[0]) / (q[0] - p[0])); }
+  return .72;
+}
+const optTrim = a => clamp((a - .55) / (Math.PI - .55), 0, 1);
+function windAt(x, y, h){
+  let d = wd, s = ws;
+  for (const q of squalls){ const dd = dist(x, y, q.x, q.y); if (dd < q.r){ const k = 1 - dd / q.r; d += q.rot * k; s *= 1 + .5 * k; } }
+  if (gustT > 0 && h !== undefined){ const target = h + gustSide * 1.75 + Math.PI; const k = Math.min(1, gustT); d = d + angN(target - d) * k; s *= 1 + .35 * k; }
+  return [d, s];
+}
+
+function burst(x, y, n, col, sp, life){
+  const cap = MOBILE ? 160 : 300;
+  for (let i = 0; i < n && particles.length < cap; i++){ const a = Math.random()*TAU, v = Math.random()*(sp||120); particles.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life:(life||.7)*(.5+Math.random()*.7), max:life||.7, col, s:2 + Math.random()*3 }); }
+}
+function damage(v, why){
+  if (ship.inv > 0) return; v *= 1 - .15*U('oak'); ship.hp -= v; ship.inv = .6; shake(8 + v*.5, .35); flashT = .15; SFX.crash();
+  burst(ship.x, ship.y, 18, '#c8a070', 180); burst(ship.x, ship.y, 14, '#ffffff', 150);
+  if (ship.hp <= 0){ ship.hp = 0; gameOver('Your clipper was wrecked ' + why + '.'); }
+}
+function gameOver(msg){
+  if (state !== 'play') return; state = 'over'; SFX.lose(); best = Math.max(best, score); save();
+  $('oTitle').textContent = 'Voyage over'; $('oInfo').innerHTML = msg + '<br><br>Score <b>' + score + '</b> · Best <b>' + best + '</b><br>Reached: ' + R.name + '<br>Captain level ' + capLvl;
+  showOv('over'); document.body.classList.remove('playing'); trackPresence();
+}
+function routeComplete(){
+  const bonus = Math.max(0, Math.round(tLeft)) * 10; addScore(bonus + 300); addXP(40 + Math.round(tLeft/2)); SFX.port(); burst(ship.x, ship.y, 50, '#ffe9a8', 260, 1.2);
+  best = Math.max(best, score); save(); trackPresence();
+  if (routeIdx === ROUTES.length - 1){ state = 'win'; $('wInfo').innerHTML = 'You brought the first tea of the season to London!<br>Score <b>' + score + '</b> · Best <b>' + best + '</b>'; showOv('win'); document.body.classList.remove('playing'); return; }
+  openUpgrades('Port reached: ' + R.name, 'Time bonus <b>+' + bonus + '</b> · Score <b>' + score + '</b>');
+}
+function openUpgrades(title, info){
+  state = 'upgrade'; document.body.classList.remove('playing');
+  $('uTitle').textContent = title; $('uInfo').innerHTML = info + '<br>Next: <b>' + routeDef(routeIdx + 1).name + '</b>';
+  const pool = Object.keys(UPS).filter(k => U(k) < 5); const pick = [];
+  while (pick.length < 3 && pool.length) pick.push(pool.splice(Math.random()*pool.length|0, 1)[0]);
+  const box = $('uCards'); box.innerHTML = '';
+  for (const k of pick){ const b = document.createElement('button'); b.className = 'up'; b.innerHTML = '<b>' + UPS[k].n + '</b>' + UPS[k].d + '<i>' + '★'.repeat(U(k)+1) + '☆'.repeat(4-U(k)) + '</i>';
+    b.onclick = () => { ups[k] = U(k) + 1; startRoute(routeIdx + 1); }; box.appendChild(b); }
+  if (!pick.length){ const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Sail on'; b.onclick = () => startRoute(routeIdx + 1); box.appendChild(b); }
+  showOv('upg');
+}
+function tradeGust(name, local){
+  gustT = 8; gustSide = Math.random() < .5 ? -1 : 1; SFX.gust(); toast('🌬 ' + (local ? 'You blew' : name + ' blew') + ' the trade horn: tailwind for all!', 2.6);
+  if (local) send({ t:'g', n:myName() });
+}
+
+// ---------- update ----------
+function update(dt){
+  gameT += dt;
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
+  if (shakeT > 0) shakeT -= dt; else shakeM = 0;
+  if (flashT > 0) flashT -= dt;
+  updateRemotes(dt);
+  for (const p of particles){ p.x += p.vx*dt; p.y += p.vy*dt; p.vx *= .96; p.vy *= .96; p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+  for (const w of wakes) w.life -= dt; wakes = wakes.filter(w => w.life > 0);
+  if (state !== 'play') return;
+  if (introT > 0) introT -= dt;
+  tLeft -= dt; if (tLeft <= 0){ tLeft = 0; gameOver('Out of time: the tea went stale in the hold.'); return; }
+  if (ship.inv > 0) ship.inv -= dt;
+  if (gustT > 0) gustT -= dt;
+  // wind
+  wd = baseWd + Math.sin(gameT * .07) * R.shift + Math.sin(gameT * .23) * .08;
+  if (R.monsoon){ shiftT -= dt; if (shiftT <= 0){ shiftT = 14 + Math.random()*8; baseWd += (Math.random() < .5 ? -1 : 1) * (.6 + Math.random()*.7); toast('Monsoon wind shift!', 1.8); SFX.gust(); } }
+  ws = R.ws * (1 + Math.sin(gameT * .5) * .08);
+  const [dEff, sEff] = windAt(ship.x, ship.y, ship.h); wdEff = dEff; wsEff = sEff;
+  // steering
+  let turn = 0; if (keys.ArrowLeft || keys.KeyA) turn -= 1; if (keys.ArrowRight || keys.KeyD) turn += 1;
+  const tr = 1.55 * (1 + .15*U('helm')) * (.6 + .4 * Math.min(1, ship.spd / 150));
+  let tgt = joyH !== null ? joyH : null;
+  if (mouseSteer){ const wx = (mouseSteer.x - W/2) / cam.z + cam.x, wy = (mouseSteer.y - H/2) / cam.z + cam.y; tgt = Math.atan2(wy - ship.y, wx - ship.x); }
+  if (autoPilot && cps[cpI]){ tgt = Math.atan2(cps[cpI].y - ship.y, cps[cpI].x - ship.x); const fromA = wdEff + Math.PI, dd = angN(tgt - fromA); if (Math.abs(dd) < .8) tgt = fromA + (dd >= 0 ? .8 : -.8); }
+  if (tgt !== null && !turn){ const d = angN(tgt - ship.h); turn = clamp(d * 3, -1, 1); }
+  ship.h = angN(ship.h + turn * tr * dt);
+  // trim
+  let tm = trimHold; if (keys.ArrowUp || keys.KeyW) tm += 1; if (keys.ArrowDown || keys.KeyS) tm -= 1;
+  ship.trim = clamp(ship.trim + tm * .7 * dt, 0, 1);
+  const a = Math.abs(angN(ship.h - (wdEff + Math.PI))); ship.a = a;
+  const opt = optTrim(a);
+  if (autoPilot) ship.trim += (opt - ship.trim) * Math.min(1, 3 * dt);
+  if (U('trim') && !tm) ship.trim += (opt - ship.trim) * Math.min(1, .35 * U('trim') * dt);
+  if (MOBILE && !tm && touchUI && !U('trim')) ship.trim += (opt - ship.trim) * Math.min(1, .12 * dt); // gentle crew help on phones
+  ship.eff = clamp(1 - Math.abs(ship.trim - opt) * 1.9, .15, 1);
+  const target = maxSpd() * wsEff * polar(a) * ship.eff;
+  ship.spd += (target - ship.spd) * Math.min(1, (target > ship.spd ? .55 : .9) * dt);
+  ship.vx *= Math.pow(.15, dt); ship.vy *= Math.pow(.15, dt);
+  ship.x += (Math.cos(ship.h) * ship.spd + Math.cos(wdEff) * 10 * wsEff + ship.vx) * dt;
+  ship.y += (Math.sin(ship.h) * ship.spd + Math.sin(wdEff) * 10 * wsEff + ship.vy) * dt;
+  if (U('repair')) ship.hp = Math.min(ship.maxHp, ship.hp + .7 * U('repair') * dt);
+  // wake + spray
+  wakeT -= dt; if (wakeT <= 0){ wakeT = .05; wakes.push({ x:ship.x - Math.cos(ship.h)*40, y:ship.y - Math.sin(ship.h)*40, h:ship.h, life:2.2, s:ship.spd }); for (const id in NET.remotes){ const rm = NET.remotes[id]; if (rm.r === routeIdx) wakes.push({ x:rm.x - Math.cos(rm.h)*40, y:rm.y - Math.sin(rm.h)*40, h:rm.h, life:1.6, s:150 }); }
+    if (ship.spd > 150 && Math.random() < .5) burst(ship.x + Math.cos(ship.h)*36, ship.y + Math.sin(ship.h)*36, 2, 'rgba(255,255,255,.9)', 70, .5); }
+  if (waveG) waveG.gain.value = .02 + Math.min(1, ship.spd / 250) * .06 + (R.storm ? .04 : 0);
+  // shanty
+  musicT -= dt; if (musicT <= 0){ musicT = .22; const f = SHANTY[musicI++ % SHANTY.length]; if (f) tone(f, .2, 'triangle', .035); if (musicI % 4 === 1) tone(98 * (musicI % 16 < 8 ? 1 : 1.335), .3, 'sine', .04); }
+  // collisions: islands, rocks
+  for (const o of islands){ const d = dist(ship.x, ship.y, o.x, o.y), rr = o.r * .92 + 20; if (d < rr){ const nx = (ship.x - o.x)/d, ny = (ship.y - o.y)/d; ship.x = o.x + nx*rr; ship.y = o.y + ny*rr; ship.vx += nx*160; ship.vy += ny*160; const v = ship.spd; ship.spd *= .3; if (v > 40) damage(6 + v * .05, 'on a beach'); } }
+  for (const o of rocks){ const d = dist(ship.x, ship.y, o.x, o.y), rr = o.r + 18; if (d < rr){ const nx = (ship.x - o.x)/d, ny = (ship.y - o.y)/d; ship.x = o.x + nx*rr; ship.y = o.y + ny*rr; ship.vx += nx*200; ship.vy += ny*200; const v = ship.spd; ship.spd *= .35; if (v > 30) damage(10 + v*.04, 'on the reef'); } }
+  // junks
+  for (const j of junks){ j.h += j.turn * dt; j.x += Math.cos(j.h)*j.spd*dt; j.y += Math.sin(j.h)*j.spd*dt;
+    for (const o of islands){ const d = dist(j.x, j.y, o.x, o.y); if (d < o.r + 30){ j.h += Math.PI * .7; j.x += (j.x-o.x)/d*4; j.y += (j.y-o.y)/d*4; } }
+    if (dist(j.x, j.y, ship.x, ship.y) < 42){ const d = dist(j.x, j.y, ship.x, ship.y) || 1; ship.vx += (ship.x-j.x)/d*180; ship.vy += (ship.y-j.y)/d*180; j.h += Math.PI; ship.spd *= .5; damage(6, 'by a fishing junk'); } }
+  // squalls
+  for (const q of squalls){ q.x += q.vx*dt; q.y += q.vy*dt; q.ph += dt; if (dist(q.x, q.y, ship.x, ship.y) > 1600){ q.x = ship.x + (Math.random()-.5)*1400; q.y = ship.y + (Math.random()-.5)*1400; }
+    if (R.storm && Math.random() < dt * .05 && dist(q.x, q.y, ship.x, ship.y) < 900){ flashT = .2; noise(1.2, .3, 200); } }
+  // waves
+  if (wave){ wave.dir = baseWd; const dx = Math.cos(wave.dir), dy = Math.sin(wave.dir); const ph = ((ship.x*dx + ship.y*dy - gameT*wave.speed) % wave.spacing + wave.spacing) % wave.spacing;
+    if (ship.waveP > wave.spacing * .75 && ph < wave.spacing * .25){ const rel = Math.abs(Math.abs(angN(ship.h - wave.dir)) - Math.PI/2);
+      ship.vx += dx * 90; ship.vy += dy * 90; SFX.splash(); burst(ship.x, ship.y, 12, '#e8f4ff', 160);
+      if (rel < .6){ damage(9, 'broadside by a roller'); toast('Broadside! Turn into the waves', 1.4); } else shake(3, .2); }
+    ship.waveP = ph; }
+  // pirates
+  for (const p of pirates){ if (p.hp <= 0) continue; const d = dist(p.x, p.y, ship.x, ship.y);
+    let tgtA; if (d < 700){ tgtA = Math.atan2(ship.y - p.y, ship.x - p.x); p.spd += (150 + Math.min(40, routeIdx*3) - p.spd) * dt; }
+    else { tgtA = Math.atan2(p.home.y - p.y, p.home.x - p.x) + 1.2; p.spd += (70 - p.spd) * dt; }
+    p.h += clamp(angN(tgtA - p.h), -1.1*dt, 1.1*dt); p.x += Math.cos(p.h)*p.spd*dt; p.y += Math.sin(p.h)*p.spd*dt;
+    for (const o of islands){ const dd = dist(p.x, p.y, o.x, o.y); if (dd < o.r*.92 + 26){ p.x = o.x + (p.x-o.x)/dd*(o.r*.92+26); p.y = o.y + (p.y-o.y)/dd*(o.r*.92+26); p.h += 1.5*dt*10; } }
+    p.cd -= dt; if (d < 430 && p.cd <= 0){ p.cd = 2.6 - Math.min(1, routeIdx*.08); const lead = d / 330; const tx = ship.x + Math.cos(ship.h)*ship.spd*lead, ty = ship.y + Math.sin(ship.h)*ship.spd*lead; const aa = Math.atan2(ty - p.y, tx - p.x);
+      balls.push({ x:p.x, y:p.y, vx:Math.cos(aa)*330, vy:Math.sin(aa)*330, life:1.7, foe:true }); SFX.cannon(); burst(p.x + Math.cos(aa)*30, p.y + Math.sin(aa)*30, 8, '#bbb', 90); }
+    if (d < 50){ ship.vx += (ship.x-p.x)/d*200; ship.vy += (ship.y-p.y)/d*200; p.x -= (ship.x-p.x)/d*20; p.y -= (ship.y-p.y)/d*20; damage(10, 'by pirates'); } }
+  if (U('chaser')){ ship.chaserCd -= dt; if (ship.chaserCd <= 0){ let tg = null, bd = 380; for (const p of pirates) if (p.hp > 0){ const d = dist(p.x, p.y, ship.x, ship.y); if (d < bd){ bd = d; tg = p; } }
+    if (tg){ ship.chaserCd = 2.2 - U('chaser')*.3; const aa = Math.atan2(tg.y - ship.y, tg.x - ship.x); balls.push({ x:ship.x, y:ship.y, vx:Math.cos(aa)*420, vy:Math.sin(aa)*420, life:1.2, foe:false }); SFX.cannon(); } } }
+  for (const b of balls){ b.x += b.vx*dt; b.y += b.vy*dt; b.life -= dt;
+    if (b.foe && dist(b.x, b.y, ship.x, ship.y) < 30){ b.life = 0; damage(12, 'by cannon fire'); }
+    if (!b.foe) for (const p of pirates) if (p.hp > 0 && dist(b.x, b.y, p.x, p.y) < 34){ b.life = 0; p.hp--; burst(p.x, p.y, 12, '#ffb060', 150); if (p.hp <= 0){ addScore(150); addXP(15); burst(p.x, p.y, 30, '#5a3a20', 200, 1); SFX.crash(); toast('Pirate brig sunk! +150', 1.4); } }
+    if (b.life <= 0 && Math.random() < .5) burst(b.x, b.y, 4, '#dff', 60); }
+  balls = balls.filter(b => b.life > 0);
+  // chests + horns
+  for (const c of chests){ if (c.got) continue; c.ph += dt; if (dist(c.x, c.y, ship.x, ship.y) < 40){ c.got = true; addScore(50 * (1 + .25*U('broker'))); addXP(6); SFX.chest(); burst(c.x, c.y, 14, '#d9a54a', 140); } }
+  for (const h of horns){ if (h.got) continue; h.ph += dt; if (dist(h.x, h.y, ship.x, ship.y) < 44){ h.got = true; addScore(100); addXP(10); tradeGust(myName(), true); setTimeout(() => { if (state === 'play' || state === 'paused') spawnHorn(); }, 25000); } }
+  // checkpoints
+  const cp = cps[cpI];
+  if (cp && dist(cp.x, cp.y, ship.x, ship.y) < cp.r){ cp.done = true; cpI++; addScore(100); addXP(8); SFX.bell(); burst(cp.x, cp.y, 24, '#ff6050', 180);
+    if (cpI >= cps.length){ if (rival && rival.done){ gameOver('The rival clipper Ariadne reached port first!'); return; } routeComplete(); return; }
+    else toast('Buoy ' + cpI + ' / ' + (cps.length - 1) + (cpI === cps.length - 1 ? ': now make for port!' : ''), 1.3); }
+  // rival
+  if (rival && !rival.done){ const c = cps[rival.cp]; const ang = Math.atan2(c.y - rival.y, c.x - rival.x); rival.h += clamp(angN(ang - rival.h), -1.4*dt, 1.4*dt);
+    const ahead = rival.cp - cpI; const rub = ahead > 0 ? .86 : ahead < 0 ? 1.12 : 1; rival.spd += (175 * rub * (1 + Math.min(.2, (routeIdx - 5) * .03)) - rival.spd) * dt;
+    rival.x += Math.cos(rival.h)*rival.spd*dt; rival.y += Math.sin(rival.h)*rival.spd*dt;
+    for (const o of islands){ const dd = dist(rival.x, rival.y, o.x, o.y); if (dd < o.r*.92 + 24){ rival.x = o.x + (rival.x-o.x)/dd*(o.r*.92+24); rival.y = o.y + (rival.y-o.y)/dd*(o.r*.92+24); } }
+    if (dist(rival.x, rival.y, c.x, c.y) < c.r * .8){ rival.cp++; if (rival.cp >= cps.length){ rival.done = true; gameOver('The rival clipper Ariadne reached port first!'); return; } }
+    if (Math.random() < dt * 20) wakes.push({ x:rival.x - Math.cos(rival.h)*40, y:rival.y - Math.sin(rival.h)*40, h:rival.h, life:1.6, s:150 }); }
+  // camera
+  const look = Math.min(1, ship.spd / 230) * 120;
+  cam.x += (ship.x + Math.cos(ship.h)*look - cam.x) * Math.min(1, 2.5*dt); cam.y += (ship.y + Math.sin(ship.h)*look - cam.y) * Math.min(1, 2.5*dt);
+  // net
+  sendT -= dt; if (sendT <= 0){ sendT = .125; send({ t:'s', x:Math.round(ship.x), y:Math.round(ship.y), h:+ship.h.toFixed(2), tr:+ship.trim.toFixed(2), r:routeIdx, c:colorIdx, n:myName(), sc:score }); }
+  presT -= dt; if (presT <= 0){ presT = 2; trackPresence(); }
+}
+
+// ---------- net ----------
+const NET = { connected:false, online:1, remotes:{}, retry:0, presence:[] };
+let client = null, chan = null, sendT = 0, presT = 0;
+function connect(){
+  if (chan) return;
+  try {
+    if (!window.supabase) throw new Error('supabase-js not loaded');
+    if (!client) client = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:false }, realtime:{ params:{ eventsPerSecond:20 } } });
+    chan = client.channel(ROOM, { config:{ broadcast:{ self:false, ack:false }, presence:{ key:myId } } });
+    chan.on('broadcast', { event:'m' }, ({ payload }) => onMsg(payload));
+    chan.on('presence', { event:'sync' }, () => { const st = chan.presenceState(), list = []; for (const k in st){ const p = st[k][0]; if (p) list.push({ id:k, ...p }); } NET.presence = list; NET.online = Math.max(1, list.length); for (const id in NET.remotes) if (!st[id]) delete NET.remotes[id]; });
+    const my = chan;
+    chan.subscribe((status, err) => {
+      if (my !== chan) return;
+      if (status === 'SUBSCRIBED'){ NET.connected = true; NET.retry = 0; trackPresence(); }
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED'){ NET.connected = false; console.warn('realtime', status, err && (err.message || err)); chan = null; try { client.removeChannel(my); } catch(e){} NET.retry++; setTimeout(connect, Math.min(15000, 1500 * NET.retry)); }
+    });
+  } catch(e){ NET.connected = false; console.warn('offline: playing solo', e.message); }
+}
+let lastPres = '';
+function trackPresence(){ if (!chan || !NET.connected) return; const s = myName() + '|' + score + '|' + state + '|' + routeIdx; if (s === lastPres) return; lastPres = s;
+  chan.track({ name:myName(), score:score, status:state, route:routeIdx, col:colorIdx }).catch(() => {}); }
+function send(p){ if (chan && NET.connected) chan.send({ type:'broadcast', event:'m', payload:{ id:myId, ...p } }).catch(() => {}); }
+function onMsg(p){
+  if (!p || p.id === myId) return;
+  if (p.t === 's'){ let r = NET.remotes[p.id]; if (!r) r = NET.remotes[p.id] = { x:p.x, y:p.y, h:p.h };
+    Object.assign(r, { tx:p.x, ty:p.y, th:p.h, tr:p.tr, r:p.r, col:p.c, name:String(p.n || 'Captain').slice(0, 12), sc:p.sc, rt:performance.now() }); }
+  else if (p.t === 'g'){ if (state === 'play') tradeGust(String(p.n || 'A captain').slice(0, 12), false); }
+  else if (p.t === 'h'){ const r = NET.remotes[p.id]; if (r && r.r === routeIdx && dist(r.x, r.y, ship.x, ship.y) < 1000) SFX.horn(.6); }
+}
+function updateRemotes(dt){ const now = performance.now(), k = 1 - Math.pow(0.0005, dt);
+  for (const id in NET.remotes){ const r = NET.remotes[id]; if (now - r.rt > 8000){ delete NET.remotes[id]; continue; } r.x += (r.tx - r.x)*k; r.y += (r.ty - r.y)*k; r.h += angN(r.th - r.h)*k; } }
+
+// ---------- render ----------
+function resize(){ DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR); cam.z = clamp(Math.min(W, H) / 560, .7, 1.2); }
+addEventListener('resize', resize);
+
+function drawShip(x, y, h, trim, col, eff, windDir, name, isRival, isPirate){
+  const C = isPirate ? { hull:'#1a1410', sail:'#2a2a2a' } : isRival ? { hull:'#5a5a62', sail:'#dfe6f0' } : COLORS[col] || COLORS[0];
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.3, 1.3);
+  ctx.save(); ctx.rotate(h);
+  ctx.fillStyle = 'rgba(0,20,30,.28)'; ctx.beginPath(); ctx.ellipse(4, 6, 40, 13, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(56, 0); ctx.stroke();
+  ctx.fillStyle = C.hull; ctx.beginPath(); ctx.moveTo(40, 0); ctx.quadraticCurveTo(22, -12, -28, -11); ctx.lineTo(-33, -7); ctx.lineTo(-33, 7); ctx.lineTo(-28, 11); ctx.quadraticCurveTo(22, 12, 40, 0); ctx.fill();
+  ctx.fillStyle = isPirate ? '#3a2a20' : '#c9a36a'; ctx.beginPath(); ctx.moveTo(32, 0); ctx.quadraticCurveTo(18, -8, -26, -7.5); ctx.lineTo(-29, 0); ctx.lineTo(-26, 7.5); ctx.quadraticCurveTo(18, 8, 32, 0); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,50,20,.35)'; ctx.lineWidth = 1; for (let i = -22; i < 30; i += 7){ ctx.beginPath(); ctx.moveTo(i, -6); ctx.lineTo(i, 6); ctx.stroke(); }
+  // sails
+  const side = Math.sin(angN(windDir - h)) >= 0 ? 1 : -1;
+  const boom = side * (.15 + trim * 1.15);
+  const flutter = eff < .55 ? Math.sin(gameT * 38 + x) * 3 : 0;
+  const belly = side * (5 + 9 * eff) + flutter;
+  const masts = [[20, 15], [2, 19], [-16, 16]];
+  for (const [mx, half] of masts){
+    ctx.save(); ctx.translate(mx, 0); ctx.rotate(boom);
+    ctx.fillStyle = C.sail; ctx.strokeStyle = 'rgba(60,40,20,.6)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(0, -half); ctx.quadraticCurveTo(belly * 1.6, 0, 0, half); ctx.lineTo(-3, half); ctx.quadraticCurveTo(belly * 1.6 - 3, 0, -3, -half); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#4a2c12'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -half - 2); ctx.lineTo(0, half + 2); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#3a2410'; ctx.beginPath(); ctx.arc(mx, 0, 2.5, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // pennant streams with wind
+  ctx.strokeStyle = isPirate ? '#111' : isRival ? '#2a5aa0' : '#c0392b'; ctx.lineWidth = 3; ctx.beginPath();
+  const fx = Math.cos(h)*2, fy = Math.sin(h)*2; ctx.moveTo(fx, fy);
+  ctx.quadraticCurveTo(fx + Math.cos(windDir)*9 + Math.sin(gameT*12)*2, fy + Math.sin(windDir)*9, fx + Math.cos(windDir)*18, fy + Math.sin(windDir)*18); ctx.stroke();
+  ctx.restore();
+  if (name){ ctx.font = 'bold 13px Georgia,serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(name, x, y - 56); ctx.fillStyle = isRival ? '#cfe0ff' : '#fff3c8'; ctx.fillText(name, x, y - 56); }
+}
+
+function islandPath(o, k){ ctx.beginPath(); o.pts.forEach((p, i) => { const r = o.r * p[2] * k; const px = o.x + p[0]*r, py = o.y + p[1]*r; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); }
+
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sea = R ? R.sea : ['#1d7891','#0e4a63'];
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sea[0]); g.addColorStop(1, sea[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!R) return;
+  let sx = 0, sy = 0; if (shakeT > 0){ sx = (Math.random()-.5)*shakeM; sy = (Math.random()-.5)*shakeM; }
+  ctx.save(); ctx.translate(W/2 + sx, H/2 + sy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  const vw = W / cam.z / 2 + 120, vh = H / cam.z / 2 + 120, vis = (x, y, r) => Math.abs(x - cam.x) < vw + r && Math.abs(y - cam.y) < vh + r;
+  // sea glints drifting downwind
+  const G = 90, wx = Math.cos(wd) * gameT * 20, wy = Math.sin(wd) * gameT * 20;
+  ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 2;
+  const x0 = Math.floor((cam.x - vw) / G), x1 = Math.ceil((cam.x + vw) / G), y0 = Math.floor((cam.y - vh) / G), y1 = Math.ceil((cam.y + vh) / G);
+  ctx.beginPath();
+  for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++){ const hsh = Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453; const f = hsh - Math.floor(hsh);
+    const px = gx * G + f * 60 + (wx % G), py = gy * G + (f * 7 % 1) * 60 + (wy % G); const l = 6 + f * 8, bob = Math.sin(gameT * 2 + f * 9) * 2;
+    ctx.moveTo(px - l, py + bob); ctx.quadraticCurveTo(px, py - 4 + bob, px + l, py + bob); }
+  ctx.stroke();
+  // waves
+  if (wave){ const dx = Math.cos(wave.dir), dy = Math.sin(wave.dir), nx = -dy, ny = dx; const base = cam.x*dx + cam.y*dy; const off = ((base - gameT*wave.speed) % wave.spacing + wave.spacing) % wave.spacing;
+    for (let k = -5; k <= 5; k++){ const s = base - off + k * wave.spacing; const cx = cam.x + dx*(s - base), cy = cam.y + dy*(s - base); const L = Math.max(vw, vh) * 1.5;
+      ctx.strokeStyle = 'rgba(230,245,255,.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(cx - nx*L, cy - ny*L); ctx.lineTo(cx + nx*L, cy + ny*L); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,20,40,.22)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(cx - nx*L - dx*14, cy - ny*L - dy*14); ctx.lineTo(cx + nx*L - dx*14, cy + ny*L - dy*14); ctx.stroke(); } }
+  // wakes
+  for (const w of wakes){ if (!vis(w.x, w.y, 40)) continue; const k = clamp(w.life / 2.2, 0, 1), al = k * .55 * Math.min(1, w.s/120), sp = 8 + (1-k) * 34, px = -Math.sin(w.h), py = Math.cos(w.h);
+    ctx.fillStyle = 'rgba(255,255,255,' + al.toFixed(3) + ')'; const rr = 2 + (1-k)*2.5;
+    ctx.beginPath(); ctx.arc(w.x + px*sp, w.y + py*sp, rr, 0, TAU); ctx.arc(w.x - px*sp, w.y - py*sp, rr, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(220,245,255,' + (al*.35).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(w.x, w.y, 5 + (1-k)*6, 0, TAU); ctx.fill(); }
+  // islands
+  for (const o of islands){ if (!vis(o.x, o.y, o.r*1.4)) continue;
+    ctx.fillStyle = 'rgba(120,230,220,.35)'; islandPath(o, 1.3); ctx.fill();
+    ctx.fillStyle = '#e8d29a'; islandPath(o, 1); ctx.fill();
+    ctx.fillStyle = '#4f8f3a'; islandPath(o, .78); ctx.fill();
+    ctx.fillStyle = '#3d7530'; islandPath(o, .5); ctx.fill();
+    for (const [px, py] of o.palms){ const X = o.x + px * .7, Y = o.y + py * .7; ctx.fillStyle = '#2a5a22'; for (let q = 0; q < 5; q++){ const a = q / 5 * TAU + .3; ctx.beginPath(); ctx.ellipse(X + Math.cos(a)*9, Y + Math.sin(a)*9, 11, 4, a, 0, TAU); ctx.fill(); } ctx.fillStyle = '#6b4a22'; ctx.beginPath(); ctx.arc(X, Y, 3, 0, TAU); ctx.fill(); }
+    if (o.hut){ ctx.fillStyle = '#8b5a2b'; ctx.fillRect(o.x - 12, o.y - 10, 24, 18); ctx.fillStyle = '#b8862e'; ctx.beginPath(); ctx.moveTo(o.x - 17, o.y - 8); ctx.lineTo(o.x, o.y - 22); ctx.lineTo(o.x + 17, o.y - 8); ctx.fill(); } }
+  // rocks
+  for (const o of rocks){ if (!vis(o.x, o.y, o.r + 20)) continue; ctx.fillStyle = 'rgba(255,255,255,' + (.25 + Math.sin(gameT*3 + o.ph)*.12).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 7, 0, TAU); ctx.fill();
+    ctx.fillStyle = routeIdx === 2 ? '#e0708a' : '#5a5650'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.fill(); ctx.fillStyle = routeIdx === 2 ? '#f6a0b4' : '#7a766e'; ctx.beginPath(); ctx.arc(o.x - o.r*.3, o.y - o.r*.3, o.r*.45, 0, TAU); ctx.fill();
+    if (routeIdx === 2){ ctx.fillStyle = '#b84a68'; for (let q = 0; q < 6; q++){ const a = o.ph + q * 1.05, d = o.r * (.35 + (q % 3) * .17); ctx.beginPath(); ctx.arc(o.x + Math.cos(a)*d, o.y + Math.sin(a)*d, 2.5 + (q % 2) * 1.5, 0, TAU); ctx.fill(); } ctx.fillStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(o.x + Math.cos(o.ph)*o.r*.55, o.y + Math.sin(o.ph)*o.r*.55, 3, 0, TAU); ctx.fill(); } }
+  // checkpoints / port
+  cps.forEach((c, i) => { if (!vis(c.x, c.y, 160)) return; const cur = i === cpI;
+    if (c.port){ ctx.fillStyle = '#7a5a3a'; ctx.fillRect(c.x - 20, c.y - 150, 40, 70); ctx.fillStyle = '#a0784a'; for (let k = -2; k <= 2; k++) ctx.fillRect(c.x + k*44 - 6, c.y - 110, 12, 50);
+      ctx.fillStyle = '#c9a36a'; ctx.fillRect(c.x - 120, c.y - 140, 240, 24); ctx.fillStyle = '#8b1e2b'; ctx.fillRect(c.x - 8, c.y - 200, 4, 60); ctx.beginPath(); ctx.moveTo(c.x - 4, c.y - 200); ctx.lineTo(c.x + 26, c.y - 192); ctx.lineTo(c.x - 4, c.y - 184); ctx.fill(); }
+    ctx.strokeStyle = cur ? 'rgba(255,233,168,' + (.5 + Math.sin(gameT*4)*.3).toFixed(2) + ')' : c.done ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.3)';
+    ctx.setLineDash([12, 10]); ctx.lineWidth = cur ? 4 : 2; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    const bob = Math.sin(gameT * 2.5 + i) * 3; ctx.fillStyle = c.done ? '#6a8a6a' : '#d93a2a'; ctx.beginPath(); ctx.arc(c.x, c.y + bob, 12, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(c.x - 12, c.y - 3 + bob, 24, 6);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillText(c.port ? 'PORT' : String(i + 1), c.x, c.y - 20 + bob); });
+  // chests + horns
+  for (const c of chests){ if (c.got || !vis(c.x, c.y, 20)) continue; const b = Math.sin(c.ph*3)*2; ctx.save(); ctx.translate(c.x, c.y + b); ctx.rotate(Math.sin(c.ph)*.2);
+    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(-11, -9, 22, 18); ctx.strokeStyle = '#d9a54a'; ctx.lineWidth = 2; ctx.strokeRect(-11, -9, 22, 18); ctx.fillStyle = '#d9a54a'; ctx.font = 'bold 10px Georgia'; ctx.textAlign = 'center'; ctx.fillText('茶', 0, 4); ctx.restore(); }
+  for (const h of horns){ if (h.got || !vis(h.x, h.y, 30)) continue; const s = 1 + Math.sin(h.ph*5)*.1; ctx.save(); ctx.translate(h.x, h.y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(255,215,0,.25)'; ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(8, -12); ctx.lineTo(8, 12); ctx.lineTo(-14, 4); ctx.fill(); ctx.fillStyle = '#b8860b'; ctx.fillRect(-18, -4, 6, 8); ctx.restore(); }
+  // junks
+  for (const j of junks){ if (!vis(j.x, j.y, 40)) continue; ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.h); ctx.fillStyle = '#6b4a22'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#c0582b'; ctx.fillRect(-4, -14, 6, 28); ctx.strokeStyle = '#7a3a18'; for (let q = -12; q < 14; q += 6){ ctx.beginPath(); ctx.moveTo(-4, q); ctx.lineTo(2, q); ctx.stroke(); } ctx.restore(); }
+  // remotes, rival, pirates, player
+  for (const id in NET.remotes){ const r = NET.remotes[id]; if (r.r !== routeIdx || !vis(r.x, r.y, 60)) continue; ctx.globalAlpha = .85; drawShip(r.x, r.y, r.h, r.tr ?? .5, r.col | 0, 1, wd, r.name); ctx.globalAlpha = 1; }
+  if (rival && vis(rival.x, rival.y, 60)) drawShip(rival.x, rival.y, rival.h, .6, 0, 1, wd, 'Ariadne (rival)', true);
+  for (const p of pirates){ if (p.hp <= 0 || !vis(p.x, p.y, 60)) continue; drawShip(p.x, p.y, p.h, .5, 0, 1, wd, null, false, true);
+    ctx.fillStyle = '#fff'; ctx.font = '14px serif'; ctx.textAlign = 'center'; ctx.fillText('☠', p.x, p.y - 30); }
+  for (const b of balls){ ctx.fillStyle = b.foe ? '#222' : '#553'; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, TAU); ctx.fill(); }
+  if (state !== 'title' && !(ship.inv > 0 && Math.floor(gameT * 20) % 2 && state === 'play')) drawShip(ship.x, ship.y, ship.h, ship.trim, colorIdx, ship.eff, wdEff, myName());
+  for (const p of particles){ ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(p.x - p.s/2, p.y - p.s/2, p.s, p.s); } ctx.globalAlpha = 1;
+  // squalls (above)
+  for (const q of squalls){ if (!vis(q.x, q.y, q.r)) continue; const gr = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); gr.addColorStop(0, 'rgba(30,35,45,.5)'); gr.addColorStop(.7, 'rgba(40,45,55,.35)'); gr.addColorStop(1, 'rgba(40,45,55,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,220,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let k = 0; k < 26; k++){ const a = k * 2.4 + q.ph * .3, rr = (k * 37 % q.r) * .9, px = q.x + Math.cos(a)*rr, py = q.y + Math.sin(a)*rr, yy = (gameT * 400 + k * 23) % 30; ctx.moveTo(px, py + yy - 15); ctx.lineTo(px - 4, py + yy); }
+    ctx.stroke(); }
+  // wind streaks during gust
+  if (gustT > 0){ ctx.strokeStyle = 'rgba(255,240,200,.45)'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 24; k++){ const f = (k * .618) % 1, L = 60; const px = cam.x - vw + ((f * 2 * vw + gameT * 500 * Math.cos(wdEff)) % (2*vw) + 2*vw) % (2*vw), py = cam.y - vh + ((k / 24 * 2 * vh + gameT * 500 * Math.sin(wdEff)) % (2*vh) + 2*vh) % (2*vh); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(wdEff)*L, py + Math.sin(wdEff)*L); } ctx.stroke(); }
+  ctx.restore();
+  if (R.storm){ ctx.fillStyle = 'rgba(10,15,30,.18)'; ctx.fillRect(0, 0, W, H); }
+  if (flashT > 0){ ctx.fillStyle = 'rgba(255,255,255,' + (flashT * 2).toFixed(2) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (state !== 'title') drawHUD();
+}
+
+function drawHUD(){
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t); const w = W - SAFE.l - SAFE.r, h = H - SAFE.t - SAFE.b;
+  // off-screen arrow to next checkpoint
+  const cp = cps[cpI];
+  if (cp){ const sx = (cp.x - cam.x) * cam.z + W/2 - SAFE.l, sy = (cp.y - cam.y) * cam.z + H/2 - SAFE.t;
+    if (sx < 20 || sy < 20 || sx > w - 20 || sy > h - 20){ const a = Math.atan2(sy - h/2, sx - w/2); const m = 46; const ex = clamp(w/2 + Math.cos(a) * w, m, w - m), ey = clamp(h/2 + Math.sin(a) * h, m + 100, h - m - (touchUI && w < 560 ? 200 : 110));
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = cp.port ? '#ffd700' : '#ff6a50'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-4, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Georgia'; ctx.textAlign = 'center'; ctx.fillText(Math.round(dist(ship.x, ship.y, cp.x, cp.y) / 10) + ' m', ex, ey + 26); } }
+  // panel
+  const pw = Math.min(210, w * .52);
+  ctx.fillStyle = 'rgba(30,18,8,.55)'; roundRect(8, 8, pw, 112, 10); ctx.fill();
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 13px Georgia,serif';
+  const nm = R.name.length > 26 ? R.name.slice(0, 25) + '…' : R.name; ctx.fillText(nm, 16, 26);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Georgia,serif'; ctx.fillText('£ ' + score, 16, 46);
+  ctx.textAlign = 'right'; ctx.fillStyle = tLeft < 15 && Math.floor(gameT*4) % 2 ? '#ff6a50' : '#fff'; ctx.fillText('⏳ ' + Math.ceil(tLeft) + 's', 8 + pw - 8, 46);
+  ctx.textAlign = 'left'; ctx.font = '12px Georgia,serif'; ctx.fillStyle = '#e8d9b8'; ctx.fillText('Buoys ' + Math.min(cpI, cps.length - 1) + '/' + (cps.length - 1) + (cpI >= cps.length - 1 ? ' · PORT!' : ''), 16, 64);
+  ctx.textAlign = 'right'; ctx.fillText('Best ' + best, 8 + pw - 8, 64); ctx.textAlign = 'left';
+  bar(16, 72, pw - 16, 8, ship.hp / ship.maxHp, ship.hp / ship.maxHp < .3 ? '#ff5040' : '#7fd36a', 'Hull');
+  bar(16, 88, pw - 16, 6, capXP / xpNeed(capLvl), '#ffd36b');
+  ctx.fillStyle = '#e8d9b8'; ctx.font = '11px Georgia'; ctx.fillText('Lv ' + capLvl + ' · ' + (NET.connected ? '🌐 ' + NET.online + ' online' : '📴 Offline: solo'), 16, 110);
+  // remote list (top right under buttons)
+  const rem = Object.values(NET.remotes).sort((a, b) => (b.sc||0) - (a.sc||0)).slice(0, 4);
+  if (rem.length){ ctx.textAlign = 'right'; ctx.font = '12px Georgia'; rem.forEach((r, i) => { ctx.fillStyle = r.r === routeIdx ? '#fff3c8' : 'rgba(255,243,200,.55)'; ctx.fillText(r.name + ' £' + (r.sc||0) + (r.r === routeIdx ? '' : ' (R' + ((r.r|0)+1) + ')'), w - 12, 76 + i * 16); }); }
+  // wind compass + trim gauge
+  const cx = w / 2, cy = touchUI && w < 560 ? h - 200 : h - 78, rr = 30;
+  ctx.fillStyle = 'rgba(30,18,8,.5)'; roundRect(cx - 112, cy - rr - 10, 224, rr*2 + 44, 12); ctx.fill();
+  ctx.strokeStyle = '#e8c27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke();
+  // no-go wedge (into wind)
+  const from = wdEff + Math.PI; ctx.fillStyle = 'rgba(255,80,60,.35)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rr, from - .56, from + .56); ctx.closePath(); ctx.fill();
+  // wind arrow
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(wdEff); ctx.strokeStyle = gustT > 0 ? '#ffd700' : '#aee4ff'; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-rr + 4, 0); ctx.lineTo(rr - 10, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo(rr - 2, 0); ctx.lineTo(rr - 14, -7); ctx.lineTo(rr - 14, 7); ctx.fill(); ctx.restore();
+  // heading tick
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ship.h) * (rr - 4), cy + Math.sin(ship.h) * (rr - 4)); ctx.stroke();
+  const pointName = ship.a < .56 ? 'IN IRONS: turn away!' : ship.a < 1.0 ? 'Close-hauled' : ship.a < 2.0 ? 'Beam reach' : ship.a < 2.8 ? 'Broad reach' : 'Running';
+  ctx.textAlign = 'left'; ctx.font = 'bold 12px Georgia'; ctx.fillStyle = ship.a < .56 ? '#ff8a70' : '#fff'; ctx.fillText(Math.round(ship.spd / 10) + ' kn', cx + rr + 8, cy - 8);
+  ctx.font = '11px Georgia'; ctx.fillStyle = '#e8d9b8'; ctx.fillText(gustT > 0 ? 'GUST!' : 'wind', cx + rr + 8, cy + 8);
+  ctx.textAlign = 'right'; ctx.fillStyle = ship.a < .56 ? '#ff8a70' : '#e8d9b8'; ctx.font = 'bold 11px Georgia'; const pn = pointName.split(': '); ctx.fillText(pn[0], cx - rr - 6, cy - 2); if (pn[1]) ctx.fillText(pn[1], cx - rr - 6, cy + 12);
+  // trim gauge
+  const gx = cx - 80, gy = cy + rr + 10, gw = 160; const opt = optTrim(ship.a);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(gx, gy, gw, 10);
+  ctx.fillStyle = 'rgba(90,220,110,.75)'; const z0 = clamp(opt - .14, 0, 1), z1 = clamp(opt + .14, 0, 1); ctx.fillRect(gx + z0*gw, gy, (z1 - z0)*gw, 10);
+  ctx.fillStyle = '#fff'; ctx.fillRect(gx + ship.trim*gw - 2, gy - 3, 4, 16);
+  ctx.font = '10px Georgia'; ctx.fillStyle = '#e8d9b8'; ctx.textAlign = 'left'; ctx.fillText('HAUL', gx, gy + 22); ctx.textAlign = 'right'; ctx.fillText('EASE', gx + gw, gy + 22); ctx.textAlign = 'center'; ctx.fillText('trim ' + Math.round(ship.eff*100) + '%', cx, gy + 22);
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function bar(x, y, w, h, f, col, label){ ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, w * clamp(f, 0, 1), h); }
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now){ const dt = Math.min(.05, (now - last) / 1000); last = now; try { update(dt); render(); } catch(e){ console.error(e); } requestAnimationFrame(frame); }
+
+// ---------- input ----------
+function togglePause(){ if (state === 'play'){ state = 'paused'; showOv('pause'); } else if (state === 'paused'){ state = 'play'; showOv(null); last = performance.now(); } }
+addEventListener('keydown', e => {
+  if (document.activeElement === $('nameIn')){ if (e.code === 'Enter') $('bStart').click(); return; }
+  keys[e.code] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') setMute(!muted);
+  if (e.code === 'Space' && state === 'play' && !e.repeat){ SFX.horn(); send({ t:'h' }); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'touch'){ setTouch(); return; } if (state === 'play'){ mouseSteer = { x:e.clientX, y:e.clientY }; } });
+addEventListener('pointermove', e => { if (mouseSteer) { mouseSteer.x = e.clientX; mouseSteer.y = e.clientY; } });
+addEventListener('pointerup', e => { if (e.pointerType !== 'touch') mouseSteer = null; });
+cv.addEventListener('wheel', e => { if (state === 'play'){ ship.trim = clamp(ship.trim - Math.sign(e.deltaY) * .05, 0, 1); e.preventDefault(); } }, { passive:false });
+function setTouch(){ if (!touchUI){ touchUI = true; document.body.classList.add('touch'); } }
+addEventListener('touchstart', setTouch, { passive:true });
+if (touchUI) document.body.classList.add('touch');
+// joystick
+(function(){ const joy = $('joy'), knob = $('knob'); let pid = null;
+  function mv(e){ const r = joy.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2); const m = Math.hypot(dx, dy), max = r.width/2 - 20;
+    const k = m > max ? max / m : 1; knob.style.transform = 'translate(' + dx*k + 'px,' + dy*k + 'px)'; joyH = m > 14 ? Math.atan2(dy, dx) : null; }
+  joy.addEventListener('pointerdown', e => { pid = e.pointerId; try { joy.setPointerCapture(pid); } catch(_){} mv(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === pid) mv(e); });
+  const end = e => { if (e.pointerId !== pid) return; pid = null; joyH = null; knob.style.transform = ''; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const hold = (el, v) => { el.addEventListener('pointerdown', e => { trimHold = v; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch(_){} });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev => el.addEventListener(ev, () => { if (trimHold === v) trimHold = 0; })); };
+  hold($('tOut'), 1); hold($('tIn'), -1);
+})();
+$('bPause').onclick = () => togglePause();
+$('bMute').onclick = () => setMute(!muted);
+$('bResume').onclick = () => togglePause();
+function newVoyage(){ audioInit(); myNameStr = $('nameIn').value.trim().slice(0, 12) || myNameStr; save(); $('nameIn').blur(); ups = {}; score = 0; ship.hp = 0; connect(); startRoute(0); }
+$('bStart').onclick = newVoyage;
+$('bRestart').onclick = () => { showOv('title'); state = 'title'; renderSwatches(); };
+$('bQuit').onclick = () => { best = Math.max(best, score); save(); showOv('title'); state = 'title'; document.body.classList.remove('playing'); renderSwatches(); };
+$('bAgain').onclick = () => { showOv('title'); state = 'title'; renderSwatches(); };
+$('bEndless').onclick = () => openUpgrades('The trading season begins', 'Score <b>' + score + '</b>');
+function renderSwatches(){ const box = $('swatches'); box.innerHTML = '';
+  COLORS.forEach((c, i) => { const b = document.createElement('button'); const lock = capLvl < i + 1; b.className = 'sw' + (i === colorIdx ? ' sel' : '') + (lock ? ' lock' : '');
+    b.style.background = 'linear-gradient(135deg,' + c.hull + ' 50%,' + c.sail + ' 50%)'; b.title = c.n + (lock ? ' (captain level ' + (i + 1) + ')' : '');
+    b.onclick = () => { if (lock) return; colorIdx = i; save(); renderSwatches(); }; box.appendChild(b); });
+  $('tBest').textContent = 'Best £' + best + ' · Captain level ' + capLvl + ' (' + capXP + '/' + xpNeed(capLvl) + ' XP)'; }
+$('nameIn').value = myNameStr; renderSwatches();
+setInterval(() => { $('tNet').textContent = NET.connected ? '🌐 ' + NET.online + ' captain' + (NET.online > 1 ? 's' : '') + ' online' : (chan ? 'Connecting to the harbour…' : '📴 Offline: solo voyage (online starts when you set sail)'); }, 500);
+window.__autoPause = () => { if (state === 'play') togglePause(); };
+
+window.__tea = {
+  get state(){ return state; }, get route(){ return routeIdx; }, get score(){ return score; },
+  goto(i){ audioInit(); connect(); ups = ups || {}; ship.hp = 0; startRoute(i | 0); return R.name; },
+  teleport(x, y){ ship.x = x; ship.y = y; cam.x = x; cam.y = y; },
+  toCp(off){ const c = cps[cpI]; if (!c) return; const o = off === undefined ? 160 : off; ship.x = c.x - Math.cos(ship.h)*o; ship.y = c.y - Math.sin(ship.h)*o; ship.h = Math.atan2(c.y - ship.y, c.x - ship.x); cam.x = ship.x; cam.y = ship.y; },
+  nearPirate(){ const p = pirates.find(q => q.hp > 0); if (!p) return; for (let a = 0; a < TAU; a += .3){ const x = p.x + Math.cos(a)*320, y = p.y + Math.sin(a)*320; if (!islands.some(o => dist(o.x, o.y, x, y) < o.r + 60)){ ship.x = x; ship.y = y; ship.h = a + Math.PI; cam.x = x; cam.y = y; return; } } },
+  gust(){ tradeGust(myName(), true); },
+  autopilot(on){ autoPilot = !!on; },
+  info(){ return { state, route:routeIdx, name:R && R.name, cp:cpI, cps:cps.length, hp:Math.round(ship.hp), spd:Math.round(ship.spd), trim:+ship.trim.toFixed(2), eff:+ship.eff.toFixed(2), tLeft:Math.round(tLeft), score, lvl:capLvl, connected:NET.connected, online:NET.online }; },
+  get connected(){ return NET.connected; }, get online(){ return NET.online; },
+  remotes(){ return Object.values(NET.remotes).map(r => r.name); },
+  setName(n){ myNameStr = String(n).slice(0, 12); }
+};
+buildRoute(0); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
