@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brassdeep</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#06283a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#06283a;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  font-family:Georgia,"Times New Roman",serif;color:#f6ead0}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{touch-action:manipulation;font-family:inherit}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,14,24,.66);z-index:20;box-sizing:border-box;
+  padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.hidden{display:none!important}
+.card{background:linear-gradient(160deg,#3a2a14f4,#1a120af4);border:3px solid #c9a24a;border-radius:16px;padding:18px 22px;max-width:560px;width:100%;box-sizing:border-box;text-align:center;box-shadow:0 10px 40px #000b,inset 0 0 30px #c9a24a22}
+h1{margin:.1em 0 .2em;font-size:clamp(34px,8vw,58px);color:#f0c860;letter-spacing:3px;text-shadow:0 3px 0 #5a3a10,0 0 20px #f0c86066}
+h2{margin:.2em 0;color:#f0c860}
+p{line-height:1.45;margin:.5em 0}
+.btn{background:linear-gradient(#d8a640,#8a5a18);color:#fff8e0;border:2px solid #ffe6a0;border-radius:12px;font-size:19px;padding:11px 24px;margin:8px 6px 0;cursor:pointer;min-height:48px;font-weight:bold;font-family:inherit}
+.btn.alt{background:linear-gradient(#3a7a9a,#1a4a6a);border-color:#a8e0ff}
+.small{font-size:14px;opacity:.85}
+table.ctl{margin:8px auto;border-collapse:collapse;font-size:14px;text-align:left}
+table.ctl td{padding:2px 8px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px;text-align:left;margin:8px auto;max-width:440px}
+#topBtns{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:6;display:flex;gap:8px}
+#topBtns button{min-width:48px;min-height:48px;border-radius:12px;border:2px solid #c9a24a99;background:#0009;color:#fff;font-size:22px;cursor:pointer}
+#ascendBtn{position:fixed;z-index:6;right:calc(14px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));min-height:52px;padding:8px 16px;border-radius:14px;border:2px solid #a8e0ff;
+  background:linear-gradient(#3aa0d0,#1a5a8a);color:#fff;font-weight:bold;font-size:17px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px #0008}
+#ascendBtn small{display:block;font-size:12px;font-weight:normal;opacity:.9}
+@media (max-width:560px){#ascendBtn{top:calc(126px + env(safe-area-inset-top))}}
+.chap{color:#a8e0ff;font-size:14px;letter-spacing:2px;text-transform:uppercase}
+</style>
+<script>
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="topBtns"><button id="pauseBtn" aria-label="Pause">⏸</button><button id="muteBtn" aria-label="Mute">♪</button></div>
+<button id="ascendBtn" class="hidden">⬆ Ascend<small id="ascCost">costs 1 air</small></button>
+
+<div id="titleOv" class="overlay"><div class="card">
+  <h1>BRASSDEEP</h1>
+  <p><i>Professor Ottilie Brass</i> lowers her bathysphere, the <b>Kettle</b>, into the drowned city of Velmara to find the lost Tide Crown.</p>
+  <p class="small">Each turn, pick 1 of 3 wreck cards: <b>relics</b> fill your haul, <b>air tanks</b> refill oxygen, and <b>tools</b> fend off hazards. Every pick takes you deeper, where relics are richer and the <b>lurking hazard</b> is likelier to strike. Ascend in time to bank your haul. Run out of air and the haul is lost.</p>
+  <div class="legend"><span>🏮 Lamp beats 🐍 Eels</span><span>🪢 Rope beats 🌀 Currents &amp; 🪨 Cave-ins</span><span>🔱 Harpoon beats 🦈 Sharks</span><span>🔱 Harpoon beats 🐙 the Kraken</span></div>
+  <table class="ctl">
+    <tr><td><b>Pick card</b></td><td>1 / 2 / 3 · ←→ + Enter · click / tap</td></tr>
+    <tr><td><b>Ascend</b></td><td>U / Space · ⬆ Ascend button</td></tr>
+    <tr><td><b>Pause / Mute</b></td><td>P or Esc / M · ⏸ ♪</td></tr>
+  </table>
+  <button class="btn" id="startBtn">Begin the expedition</button>
+  <p class="small">Best expedition score: <span id="bestT">0</span></p>
+</div></div>
+<div id="storyOv" class="overlay hidden"><div class="card">
+  <div class="chap" id="storyChap">Chapter 1</div><h2 id="storyTitle"></h2><p id="storyText"></p><p class="small" id="storyGoal"></p>
+  <button class="btn" id="storyBtn">Dive!</button>
+</div></div>
+<div id="diveOv" class="overlay hidden"><div class="card"><h2 id="diveTitle"></h2><p id="diveText"></p><button class="btn" id="diveBtn">Next dive</button></div></div>
+<div id="pauseOv" class="overlay hidden"><div class="card"><h2>Paused</h2><p>The Kettle hangs still on its cable.</p><button class="btn" id="resumeBtn">Resume</button><button class="btn alt" id="quitBtn">Quit to title</button></div></div>
+<div id="failOv" class="overlay hidden"><div class="card"><h2>Out of dives</h2><p id="failText"></p><button class="btn" id="retryBtn">Retry chapter</button><button class="btn alt" id="menuBtn">Title</button></div></div>
+<div id="winOv" class="overlay hidden"><div class="card"><div class="chap">Epilogue</div><h1>The Tide Crown</h1>
+  <p>Back in the harbour, Ottilie sets the Tide Crown on the museum's velvet. The old tide-bells of Velmara ring once, far below, as if the drowned city is saying thank you.</p>
+  <p>Expedition score: <b id="winScore">0</b></p><p class="small" id="winBest"></p><button class="btn" id="againBtn">New expedition</button></div></div>
+
+<script>
+'use strict';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const CH = [
+  { title:'The Harbour Wreck', text:'The <i>Gull\'s Promise</i> sank at the mouth of Velmara\'s harbour. Its hold is full of trade goods and loose stones. It\'s a good place to learn how the Kettle handles.', haz:['cave'], base:0.12, target:20, tools:['rope'] },
+  { title:'The Kelp Archives', text:'Velmara\'s scholars kept their records in a library now overgrown with kelp. Electric eels coil in the stacks, and they hate the light.', haz:['cave','eel'], base:0.15, target:28, tools:['lamp','rope'] },
+  { title:'The Sunken Market', text:'Coin-stalls and spice jars lie scattered across the old market. Tidal currents sweep through the arcades and can tear relics right out of the Kettle\'s claw.', haz:['cave','eel','current'], base:0.17, target:36, tools:['rope','lamp'] },
+  { title:'The Shark Gate', text:'The great bronze gate to the temple district is guarded by sharks drawn to anything that glitters. Bring harpoons.', haz:['eel','current','shark'], base:0.18, target:44, tools:['harpoon','rope','lamp'] },
+  { title:'The Abyssal Temple', text:'No sunlight reaches the temple. Some wreck cards stay hidden in the dark unless you carry a lamp. Ottilie hums to keep her nerve.', haz:['eel','current','shark'], base:0.2, target:50, dark:true, tools:['lamp','harpoon','rope'] },
+  { title:'The Kraken\'s Vault', text:'Below the temple lies the vault of the Tide Crown, coiled around by the old Kraken. The Crown only appears deep down (depth 6+). Bank it and reach the target to finish the expedition.', haz:['shark','current','kraken'], base:0.22, target:55, crown:true, tools:['harpoon','harpoon','rope'] },
+];
+const HAZ = {
+  cave:{ name:'Cave-in', icon:'🪨', counter:'rope', col:'#8a7a6a', desc:'−2 air' },
+  eel:{ name:'Eels', icon:'🐍', counter:'lamp', col:'#d8e040', desc:'−3 air' },
+  current:{ name:'Current', icon:'🌀', counter:'rope', col:'#40a8d8', desc:'lose best relic' },
+  shark:{ name:'Shark', icon:'🦈', counter:'harpoon', col:'#8aa0b0', desc:'lose half haul' },
+  kraken:{ name:'Kraken', icon:'🐙', counter:'harpoon', col:'#c04a8a', desc:'−2 air, lose best relic' },
+};
+const TOOL = { lamp:{ icon:'🏮', name:'Lamp' }, rope:{ icon:'🪢', name:'Rope' }, harpoon:{ icon:'🔱', name:'Harpoon' } };
+const RELICS = ['Silver Spoon','Bronze Bell','Jade Comb','Gold Coin','Pearl String','Coral Idol','Star Map','Amber Seal','Glass Eye','Tide Lantern','Moon Dial','Sapphire Ring','Royal Cup','Ink Tablet','Crab Brooch','Ivory Flute'];
+const RICON = ['🥄','🔔','🪮','🪙','📿','🗿','🗺️','🔏','👁️','🏮','🧭','💍','🏆','📜','🦀','🪈'];
+const DIVES = 3, MAXAIR = 12;
+
+let state = 'title', chap = 0, dive = 0, banked = 0, depth = 0, air = MAXAIR, haul = [], tools = [], hand = [], lurk = null, sel = 1, total = 0, crownBanked = false;
+let best = 0; try { best = +localStorage.getItem('brassdeep-best') || 0; } catch(e){}
+$('bestT').textContent = best;
+let W = 0, H = 0, DPR = 1, t = 0, shake = 0, viewDepth = 0, flash = 0, flashCol = '#fff';
+const floats = [], bubbles = [], fish = [], parts = [];
+let busy = 0; // input lock during animation
+
+// ---- audio ----
+let AC = null, master = null, muted = false, musicT = 0;
+function audio(){ if (!AC) { try { AC = new (window.AudioContext||window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted?0:0.5; master.connect(AC.destination); } catch(e){ AC = null; } } if (AC && AC.state !== 'running') AC.resume().catch(()=>{}); }
+function tone(f, d, type='sine', v=0.2, slide=0, delay=0){ if (!AC || muted) return; const s = AC.currentTime+delay; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, s); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide), s+d); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(0.001, s+d); o.connect(g); g.connect(master); o.start(s); o.stop(s+d+0.02); }
+function noise(d, v=0.3, f=800){ if (!AC || muted) return; const s = AC.currentTime; const b = AC.createBuffer(1, Math.floor(AC.sampleRate*d), AC.sampleRate); const a = b.getChannelData(0); for (let i=0;i<a.length;i++) a[i] = (Math.random()*2-1)*(1-i/a.length); const src = AC.createBufferSource(); src.buffer = b; const fl = AC.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=f; const g = AC.createGain(); g.gain.value = v; src.connect(fl); fl.connect(g); g.connect(master); src.start(s); }
+const sfx = {
+  flip(){ noise(0.08, 0.15, 3000); tone(600, 0.06, 'triangle', 0.06); },
+  relic(v){ tone(660, 0.15, 'triangle', 0.15); tone(880+v*20, 0.25, 'sine', 0.12, 0, 0.08); },
+  air(){ noise(0.4, 0.2, 1500); tone(300, 0.3, 'sine', 0.1, 400); },
+  tool(){ tone(400, 0.1, 'square', 0.06); tone(600, 0.15, 'square', 0.06, 0, 0.08); },
+  block(){ tone(900, 0.1, 'triangle', 0.15); tone(1200, 0.2, 'triangle', 0.12, 0, 0.1); noise(0.1, 0.2, 4000); },
+  hazard(){ noise(0.5, 0.45, 500); tone(110, 0.5, 'sawtooth', 0.15, -50); },
+  bank(){ [523,659,784].forEach((f,i)=>tone(f, 0.3, 'triangle', 0.15, 0, i*0.1)); },
+  black(){ [400,300,200,120].forEach((f,i)=>tone(f, 0.4, 'sine', 0.15, 0, i*0.18)); },
+  win(){ [523,659,784,1046,1318].forEach((f,i)=>tone(f, 0.4, 'triangle', 0.15, 0, i*0.12)); },
+};
+function music(dt){ if (!AC || muted || state!=='play') return; musicT -= dt; if (musicT <= 0) { musicT = 1.2; const sc = [146.8,174.6,196,220,261.6,293.7]; const n = sc[Math.floor(Math.random()*sc.length)] / (1 + depth*0.03); tone(n, 2.2, 'sine', 0.05); if (Math.random()<0.3) tone(n*3, 1.2, 'triangle', 0.015, 0, 0.4); } }
+
+// ---- layout ----
+function resize(){ DPR = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; }
+addEventListener('resize', resize); resize();
+function layout(){
+  const uw = W - SAFE.l - SAFE.r, uh = H - SAFE.t - SAFE.b;
+  let cw = Math.min(170, (uw - 48)/3), chh = cw*1.42;
+  if (chh > uh*0.36) { chh = uh*0.36; cw = chh/1.42; }
+  const gap = Math.min(18, cw*0.12);
+  const total = cw*3 + gap*2; const x0 = SAFE.l + (uw-total)/2; const y0 = SAFE.t + uh - chh - 14;
+  return { cw, chh, gap, x0, y0, uw, uh, sceneH: y0 - SAFE.t };
+}
+function cardRect(i){ const L = layout(); return { x: L.x0 + i*(L.cw+L.gap), y: L.y0, w: L.cw, h: L.chh }; }
+
+// ---- cards ----
+function rnd(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function makeCard(){
+  const C = CH[chap];
+  if (C.crown && depth >= 6 && !crownBanked && !haul.some(r=>r.crown) && Math.random() < 0.3) return { kind:'relic', name:'Tide Crown', value:25, crown:true };
+  const r = Math.random();
+  if (r < 0.5) return { kind:'relic', name:RELICS[rnd(0,RELICS.length-1)], value: rnd(1,3) + Math.floor(depth*0.8) };
+  if (r < 0.7) return { kind:'air', value: rnd(3,5) };
+  const tk = Math.random() < 0.7 ? C.tools[rnd(0, C.tools.length-1)] : ['lamp','rope','harpoon'][rnd(0,2)];
+  return { kind:'tool', tool: tk };
+}
+function dealHand(){
+  hand = [makeCard(), makeCard(), makeCard()];
+  hand.forEach((c,i) => { if (c.crown && hand.findIndex(x=>x.crown) !== i) hand[i] = { kind:'air', value:4 }; });
+  // guarantee one relic often
+  if (!hand.some(c=>c.kind==='relic') && Math.random()<0.6) hand[rnd(0,2)] = { kind:'relic', name:RELICS[rnd(0,RELICS.length-1)], value: rnd(1,3)+Math.floor(depth*0.8) };
+  if (CH[chap].dark && !tools.includes('lamp')) { const k = rnd(0,2); hand[k].hidden = true; if (Math.random()<0.4) hand[(k+1)%3].hidden = true; }
+  hand.forEach((c,i) => { c.flip = 0; c.delay = i*0.12; });
+  sfx.flip();
+}
+function rollLurk(){ const C = CH[chap]; const type = C.haz[rnd(0, C.haz.length-1)]; const chance = Math.min(0.85, C.base + depth*0.05); lurk = { type, chance }; }
+function ascendCost(){ return Math.ceil(depth/3); }
+
+function startChapter(n){
+  chap = n; dive = 0; banked = 0; crownBanked = false;
+  const C = CH[n];
+  $('storyChap').textContent = `Chapter ${n+1} of ${CH.length}`; $('storyTitle').textContent = C.title; $('storyText').innerHTML = C.text;
+  $('storyGoal').textContent = `Goal: bank ${C.target} relic points in ${DIVES} dives` + (C.crown ? ', including the Tide Crown.' : '.') + ` Hazards: ${C.haz.map(h=>HAZ[h].icon+' '+HAZ[h].name).join(', ')}.`;
+  setState('story');
+}
+function startDive(){
+  depth = 0; air = MAXAIR; haul = []; tools = [CH[chap].tools[0]]; viewDepth = -1; sel = 1;
+  rollLurk(); dealHand(); setState('play');
+  floatText(`Dive ${dive+1} of ${DIVES}`, W/2, H*0.3, '#a8e0ff', 26);
+}
+function pick(i){
+  if (state !== 'play' || busy > 0 || !hand[i]) return;
+  const c = hand[i]; const r = cardRect(i);
+  busy = 0.55;
+  depth++; air -= 1;
+  if (c.kind === 'relic') { haul.push({ name:c.name, value:c.value, crown:!!c.crown }); sfx.relic(c.value); floatText(`+${c.value} ${c.name}`, r.x+r.w/2, r.y-10, c.crown ? '#ffe060' : '#f0c860', 20); sparkle(r.x+r.w/2, r.y+r.h/2, c.crown ? '#ffe060' : '#f0c860', c.crown?50:18); }
+  else if (c.kind === 'air') { air = Math.min(MAXAIR+4, air + c.value); sfx.air(); floatText(`+${c.value} air`, r.x+r.w/2, r.y-10, '#a8e0ff', 20); for (let k=0;k<20;k++) bubble(r.x+Math.random()*r.w, r.y+r.h*Math.random(), true); }
+  else { if (tools.length >= 5) tools.shift(); tools.push(c.tool); sfx.tool(); floatText(`${TOOL[c.tool].icon} ${TOOL[c.tool].name}`, r.x+r.w/2, r.y-10, '#c8ffb0', 20); }
+  // hazard
+  setTimeout(() => { if (state !== 'play') return; resolveHazard(); }, 380);
+}
+function resolveHazard(){
+  const h = HAZ[lurk.type];
+  if (Math.random() < lurk.chance) {
+    const ti = tools.indexOf(h.counter);
+    if (ti >= 0) { tools.splice(ti,1); sfx.block(); floatText(`${TOOL[h.counter].icon} fended off the ${h.name}! +2`, W/2, layout().sceneH*0.86+SAFE.t, '#c8ffb0', 22); haul.push({ name:'Salvage', value:2 }); flash = 0.3; flashCol = '#c8ffb0'; }
+    else {
+      sfx.hazard(); shake = 14; flash = 0.5; flashCol = h.col;
+      let msg = `${h.icon} ${h.name}! `;
+      if (lurk.type === 'cave') { air -= 2; msg += '−2 air'; }
+      else if (lurk.type === 'eel') { air -= 3; msg += '−3 air'; }
+      else if (lurk.type === 'current') { msg += loseBest() || 'nothing to lose'; }
+      else if (lurk.type === 'shark') { const n = Math.ceil(haul.length/2); haul.sort((a,b)=>b.value-a.value); const lost = haul.splice(0, n); msg += lost.length ? `lost ${lost.length} relic${lost.length>1?'s':''}` : 'nothing to bite'; }
+      else if (lurk.type === 'kraken') { air -= 2; msg += '−2 air, ' + (loseBest() || 'nothing grabbed'); }
+      floatText(msg, W/2, layout().sceneH*0.86+SAFE.t, '#ff8a6a', 24);
+      for (let k=0;k<30;k++) parts.push({ x:W*0.42, y:layout().sceneH*0.5+SAFE.t, vx:(Math.random()-0.5)*300, vy:(Math.random()-0.5)*300, life:0.8, col:h.col, s:4 });
+    }
+  } else floatText(`${h.icon} The ${h.name} passes by…`, W/2, layout().sceneH*0.86+SAFE.t, '#a8c8d8', 18);
+  if (air <= 0) { blackout(); return; }
+  rollLurk(); dealHand();
+}
+function loseBest(){ if (!haul.length) return null; let bi = 0; haul.forEach((r,i)=>{ if (r.value > haul[bi].value) bi = i; }); const r = haul.splice(bi,1)[0]; return `lost ${r.name}`; }
+function haulVal(){ return haul.reduce((s,r)=>s+r.value, 0); }
+function ascend(){
+  if (state !== 'play' || busy > 0) return;
+  const cost = ascendCost();
+  if (air - cost <= 0 && depth > 0) { air = 0; blackout(); return; }
+  air -= cost; const v = haulVal(); banked += v; total += v*10 + Math.max(0, air)*5; if (haul.some(r=>r.crown)) crownBanked = true;
+  sfx.bank(); saveBest();
+  endDive(`Safely ashore`, `The Kettle surfaces with ${haul.length} relic${haul.length===1?'':'s'} worth <b>${v}</b> points${haul.some(r=>r.crown)?' — <b style="color:#ffe060">including the Tide Crown!</b>':''}.`);
+}
+function blackout(){ sfx.black(); shake = 20; const v = haulVal(); haul = []; endDive('Blackout!', `Ottilie's air runs out and the winch hauls the Kettle up blind. The haul (${v} points) slips back into the deep.`); }
+function endDive(title, text){
+  dive++;
+  const C = CH[chap]; const done = banked >= C.target && (!C.crown || crownBanked);
+  if (done) {
+    total += 200 + (DIVES-dive)*150; saveBest();
+    if (chap === CH.length-1) { sfx.win(); setState('win'); $('winScore').textContent = total; $('winBest').textContent = 'Best: ' + best; return; }
+    $('diveTitle').textContent = `Chapter ${chap+1} complete!`; $('diveText').innerHTML = `${text}<br>Banked <b>${banked}/${C.target}</b>. Ottilie unrolls her chart: next stop, <b>${CH[chap+1].title}</b>.`; $('diveBtn').textContent = 'Onward';
+    $('diveBtn').onclick = () => { audio(); startChapter(chap+1); };
+    setState('dive'); return;
+  }
+  if (dive >= DIVES) { $('failText').innerHTML = `${text}<br>Only <b>${banked}/${C.target}</b> banked${C.crown && !crownBanked ? ' and the Crown still lies below' : ''}. The harbour master calls off this chapter. Try again with a bolder (or wiser) plan.`; total = Math.max(0, total - 300); setState('fail'); return; }
+  $('diveTitle').textContent = title; $('diveText').innerHTML = `${text}<br>Banked <b>${banked}/${C.target}</b>${C.crown ? (crownBanked ? ' · Crown ✔' : ' · Crown ✘') : ''}. Dives left: ${DIVES-dive}.`; $('diveBtn').textContent = 'Next dive';
+  $('diveBtn').onclick = () => { audio(); startDive(); };
+  setState('dive');
+}
+function saveBest(){ if (total > best) { best = total; try { localStorage.setItem('brassdeep-best', best); } catch(e){} } $('bestT').textContent = best; }
+
+function setState(s){
+  state = s;
+  for (const [id, st] of [['titleOv','title'],['storyOv','story'],['diveOv','dive'],['pauseOv','paused'],['failOv','fail'],['winOv','win']]) $(id).classList.toggle('hidden', s !== st);
+  $('ascendBtn').classList.toggle('hidden', s !== 'play');
+}
+function togglePause(){ if (state==='play') setState('paused'); else if (state==='paused') setState('play'); }
+
+// ---- fx ----
+function floatText(txt, x, y, col, size){ floats.push({ txt, x, y, col, size, life:1.8 }); }
+function sparkle(x, y, col, n){ for (let i=0;i<n;i++){ const a = Math.random()*Math.PI*2, s = 60+Math.random()*200; parts.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.6+Math.random()*0.6, col, s:3 }); } }
+function bubble(x, y, big){ bubbles.push({ x, y, r: big ? 3+Math.random()*5 : 1+Math.random()*3, vy: 30+Math.random()*50, w: Math.random()*6 }); }
+for (let i=0;i<6;i++) fish.push({ x:Math.random()*1500, y:Math.random(), s:0.6+Math.random()*0.8, v:20+Math.random()*30, d:Math.random()<0.5?1:-1, hue: 30+Math.random()*180 });
+
+// ---- input ----
+addEventListener('keydown', e => {
+  if (e.code==='KeyP' || e.code==='Escape') { togglePause(); return; }
+  if (e.code==='KeyM') { toggleMute(); return; }
+  if (state==='play') {
+    if (e.code==='Digit1' || e.code==='Numpad1') pick(0); else if (e.code==='Digit2' || e.code==='Numpad2') pick(1); else if (e.code==='Digit3' || e.code==='Numpad3') pick(2);
+    else if (e.code==='ArrowLeft' || e.code==='KeyA') sel = Math.max(0, sel-1); else if (e.code==='ArrowRight' || e.code==='KeyD') sel = Math.min(2, sel+1);
+    else if (e.code==='Enter') pick(sel); else if (e.code==='KeyU' || e.code==='Space' || e.code==='ArrowUp') { e.preventDefault(); ascend(); }
+  } else if (e.code==='Enter' || e.code==='Space') {
+    const b = { title:'startBtn', story:'storyBtn', dive:'diveBtn', fail:'retryBtn', win:'againBtn' }[state]; if (b) { e.preventDefault(); $(b).click(); }
+  }
+});
+cv.addEventListener('pointerdown', e => { if (state !== 'play') return; for (let i=0;i<3;i++){ const r = cardRect(i); if (e.clientX>=r.x && e.clientX<=r.x+r.w && e.clientY>=r.y && e.clientY<=r.y+r.h) { sel = i; pick(i); return; } } });
+cv.addEventListener('pointermove', e => { if (state !== 'play' || e.pointerType !== 'mouse') return; for (let i=0;i<3;i++){ const r = cardRect(i); if (e.clientX>=r.x && e.clientX<=r.x+r.w && e.clientY>=r.y && e.clientY<=r.y+r.h) sel = i; } });
+function toggleMute(){ muted = !muted; if (master) master.gain.value = muted?0:0.5; $('muteBtn').textContent = muted ? '🔇' : '♪'; }
+$('muteBtn').onclick = toggleMute; $('pauseBtn').onclick = togglePause;
+$('ascendBtn').onclick = ascend;
+$('startBtn').onclick = () => { audio(); total = 0; startChapter(0); };
+$('storyBtn').onclick = () => { audio(); startDive(); };
+$('resumeBtn').onclick = togglePause; $('quitBtn').onclick = () => setState('title');
+$('retryBtn').onclick = () => { audio(); startChapter(chap); };
+$('menuBtn').onclick = () => setState('title');
+$('againBtn').onclick = () => { audio(); total = 0; startChapter(0); };
+
+// ---- drawing ----
+function lerpCol(a, b, k){ const pa = parseInt(a.slice(1),16), pb = parseInt(b.slice(1),16); const r = (pa>>16)+((pb>>16)-(pa>>16))*k, g = ((pa>>8)&255)+(((pb>>8)&255)-((pa>>8)&255))*k, bl = (pa&255)+((pb&255)-(pa&255))*k; return `rgb(${r|0},${g|0},${bl|0})`; }
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function hash(n){ const s = Math.sin(n*127.1)*43758.5453; return s - Math.floor(s); }
+
+function drawScene(dt){
+  const L = layout();
+  const dk = CH[chap].dark ? 0.55 + Math.min(0.45, Math.max(0, viewDepth)/20) : Math.min(1, Math.max(0, viewDepth)/14) * 0.85;
+  const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0, lerpCol('#2a9ac8', '#041a2a', dk)); g.addColorStop(1, lerpCol('#0a4a6a', '#01060c', dk)); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // light rays
+  ctx.save(); ctx.globalAlpha = 0.12*(1-dk); ctx.fillStyle = '#e8ffff';
+  for (let i=0;i<5;i++){ const x = W*(0.1+i*0.22) + Math.sin(t*0.3+i)*40; ctx.beginPath(); ctx.moveTo(x-20,0); ctx.lineTo(x+20,0); ctx.lineTo(x+140,H); ctx.lineTo(x+60,H); ctx.fill(); }
+  ctx.restore();
+  // ruins parallax: world y = depth*160
+  const scroll = viewDepth*160;
+  for (let layer=0; layer<2; layer++){
+    const par = layer ? 1 : 0.55; const sc = scroll*par;
+    ctx.fillStyle = layer ? lerpCol('#1a5a6a','#0a1a24',dk) : lerpCol('#2a6a7a','#081820',dk);
+    const step = layer ? 260 : 200; const startI = Math.floor((sc - 200)/step);
+    for (let i=startI; i<startI + H/step + 3; i++){
+      const y = i*step - sc + 40; const side = hash(i+layer*99) < 0.5 ? 0 : 1; const w = 40 + hash(i*3+layer)*70; const hgt = 80 + hash(i*7)*140;
+      const x = side ? W - w - hash(i*5)*W*0.08 : hash(i*5)*W*0.08;
+      ctx.fillRect(x, y, w, hgt); ctx.fillRect(x-8, y, w+16, 12); ctx.fillRect(x-8, y+hgt-12, w+16, 12);
+      if (hash(i*11+layer) < 0.5) { ctx.beginPath(); ctx.arc(x+w/2, y, w/2+8, Math.PI, 0); ctx.fill(); }
+      // kelp
+      ctx.strokeStyle = lerpCol('#3a8a4a','#123a1a',dk); ctx.lineWidth = 4; ctx.beginPath(); const kx = side ? x - 20 : x + w + 20; ctx.moveTo(kx, y+hgt);
+      for (let k=1;k<8;k++) ctx.lineTo(kx + Math.sin(t*1.5 + k*0.7 + i)*10, y+hgt - k*16); ctx.stroke();
+    }
+  }
+  // fish
+  for (const f of fish){ f.x += f.v*f.d*dt; if (f.x > W+60) f.x = -60; if (f.x < -60) f.x = W+60; const fy = SAFE.t + 60 + f.y*(L.sceneH-80); ctx.save(); ctx.translate(f.x, fy + Math.sin(t*2+f.hue)*6); ctx.scale(f.d*f.s, f.s); ctx.fillStyle = `hsla(${f.hue},70%,${60-dk*35}%,.9)`; ctx.beginPath(); ctx.ellipse(0,0,16,8,0,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14,0); ctx.lineTo(-26,-8); ctx.lineTo(-26,8); ctx.fill(); ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(8,-2,1.8,0,7); ctx.fill(); ctx.restore(); }
+  // bubbles
+  if (Math.random() < 0.3) bubble(Math.random()*W, H+10, false);
+  ctx.strokeStyle = 'rgba(220,250,255,.55)'; ctx.lineWidth = 1.2;
+  for (let i=bubbles.length-1;i>=0;i--){ const b = bubbles[i]; b.y -= b.vy*dt; b.x += Math.sin(t*3+b.w)*0.4; if (b.y < -10) { bubbles.splice(i,1); continue; } ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.stroke(); }
+
+  // bathysphere
+  const bx = SAFE.l + (W - SAFE.l - SAFE.r)*0.42, by = SAFE.t + L.sceneH*0.48 + Math.sin(t*1.2)*6;
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx, by-38); ctx.stroke();
+  if (dk > 0.3 || CH[chap].dark) { const lg = ctx.createRadialGradient(bx+60, by+10, 10, bx+150, by+20, 220); lg.addColorStop(0,'rgba(255,240,180,.35)'); lg.addColorStop(1,'rgba(255,240,180,0)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(bx+30, by); ctx.lineTo(bx+360, by-140); ctx.lineTo(bx+360, by+160); ctx.fill(); }
+  const sg = ctx.createRadialGradient(bx-12, by-14, 6, bx, by, 42); sg.addColorStop(0,'#ffe8a0'); sg.addColorStop(0.5,'#c98a2a'); sg.addColorStop(1,'#5a3a10'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(bx, by, 38, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2408'; ctx.lineWidth = 2; for (let a=0;a<12;a++){ ctx.beginPath(); ctx.arc(bx+Math.cos(a/12*Math.PI*2)*33, by+Math.sin(a/12*Math.PI*2)*33, 2, 0, 7); ctx.fillStyle='#ffe0a0'; ctx.fill(); }
+  ctx.fillStyle = '#7ad8ff'; ctx.beginPath(); ctx.arc(bx+12, by-2, 15, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a2408'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#f0d0b0'; ctx.beginPath(); ctx.arc(bx+14, by, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#5a3a2a'; ctx.fillRect(bx+6, by-8, 14, 4); // ottilie
+  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx-10, by+36); ctx.lineTo(bx-18, by+54); ctx.lineTo(bx-6, by+60); ctx.moveTo(bx+10, by+36); ctx.lineTo(bx+18, by+54); ctx.lineTo(bx+6, by+60); ctx.stroke();
+  if (state==='play' && Math.random()<0.1) bubble(bx-20+Math.random()*10, by-30, false);
+
+  // lurking hazard
+  if (lurk && state !== 'title') {
+    const h = HAZ[lurk.type]; const lx = bx + Math.min(200, W*0.28), ly = by - 10;
+    ctx.save(); ctx.globalAlpha = 0.35 + lurk.chance*0.6; ctx.font = `${Math.min(64, 30+lurk.chance*50)}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(h.icon, lx + Math.sin(t*1.7)*12, ly + Math.cos(t*1.3)*8); ctx.restore();
+    ctx.textAlign = 'center'; ctx.font = 'bold 14px Georgia'; ctx.fillStyle = '#ffd0b0'; ctx.fillText(`Lurking: ${h.name} ${Math.round(lurk.chance*100)}%`, lx, ly+44);
+    ctx.font = '12px Georgia'; ctx.fillStyle = '#d8e8f0'; ctx.fillText(`${h.desc} · ${TOOL[h.counter].icon} counters`, lx, ly+60);
+  }
+}
+
+function drawCard(c, i){
+  const r = cardRect(i); const L = layout();
+  c.flip = Math.min(1, c.flip + (1/0.35)*(1/60)*(c.delay > 0 ? 0 : 1)); if (c.delay > 0) c.delay -= 1/60;
+  const k = c.flip; const sx = Math.abs(Math.cos((1-k)*Math.PI/2*2 > Math.PI/2 ? 0 : (1-k)*Math.PI)); const showFace = k > 0.5 && !c.hidden;
+  const lift = (i===sel && state==='play') ? -10 : 0; const bob = Math.sin(t*2+i)*2;
+  ctx.save(); ctx.translate(r.x + r.w/2, r.y + r.h/2 + lift + bob + (1-k)*40); ctx.scale(Math.max(0.05, Math.abs(Math.cos((1-k)*Math.PI))), 1); ctx.globalAlpha = Math.min(1, k*2);
+  const w = r.w, h = r.h;
+  ctx.shadowColor = '#000a'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+  if (!showFace) { const g = ctx.createLinearGradient(0,-h/2,0,h/2); g.addColorStop(0,'#2a4a5a'); g.addColorStop(1,'#0a1a2a'); ctx.fillStyle = g; rr(-w/2,-h/2,w,h,10); ctx.fill(); ctx.shadowColor='transparent'; ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#c9a24a'; ctx.font = `${w*0.35}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(c.hidden && k>0.5 ? '?' : '⚓', 0, 0); if (c.hidden && k>0.5) { ctx.font = `${Math.max(10,w*0.09)}px Georgia`; ctx.fillText('in the dark', 0, h*0.32); } ctx.restore(); return; }
+  const pal = c.kind==='relic' ? (c.crown ? ['#fff0a0','#d8a020'] : ['#f6e2b0','#c99a4a']) : c.kind==='air' ? ['#d8f4ff','#5ab0d8'] : ['#e0ffd0','#6aa84a'];
+  const g = ctx.createLinearGradient(0,-h/2,0,h/2); g.addColorStop(0,pal[0]); g.addColorStop(1,pal[1]); ctx.fillStyle = g; rr(-w/2,-h/2,w,h,10); ctx.fill(); ctx.shadowColor='transparent';
+  ctx.strokeStyle = i===sel && state==='play' ? '#fff' : '#5a3a10'; ctx.lineWidth = i===sel && state==='play' ? 4 : 2; ctx.stroke();
+  ctx.strokeStyle = '#5a3a1055'; ctx.lineWidth = 1; rr(-w/2+6,-h/2+6,w-12,h-12,6); ctx.stroke();
+  ctx.fillStyle = '#3a2408'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const fs = Math.max(10, w*0.1);
+  ctx.font = `bold ${fs}px Georgia`; ctx.fillText(String(i+1), -w/2+fs*0.9, -h/2+fs*1.1);
+  let icon, title, sub;
+  if (c.kind==='relic') { icon = c.crown ? '👑' : (RICON[RELICS.indexOf(c.name)] || '🏺'); title = c.name; sub = `+${c.value} pts`; }
+  else if (c.kind==='air') { icon = '🫧'; title = 'Air Tank'; sub = `+${c.value} air`; }
+  else { icon = TOOL[c.tool].icon; title = TOOL[c.tool].name; sub = 'tool'; }
+  ctx.font = `${w*0.36}px serif`; ctx.fillText(icon, 0, -h*0.1);
+  ctx.font = `bold ${Math.max(11, w*0.105)}px Georgia`; ctx.fillText(title, 0, h*0.2, w-12);
+  ctx.font = `${Math.max(11, w*0.11)}px Georgia`; ctx.fillStyle = c.kind==='relic' ? '#7a3a00' : '#1a3a5a'; ctx.fillText(sub, 0, h*0.34);
+  ctx.restore();
+}
+
+function drawHUD(){
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t);
+  const uw = W - SAFE.l - SAFE.r; const C = CH[chap];
+  ctx.fillStyle = 'rgba(10,20,30,.55)'; rr(8, 8, Math.min(uw-130, 360), 104, 12); ctx.fill();
+  ctx.fillStyle = '#f0c860'; ctx.font = 'bold 16px Georgia'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText(`Ch.${chap+1} ${C.title}`, 18, 16, Math.min(uw-150, 340));
+  ctx.font = '14px Georgia'; ctx.fillStyle = '#f6ead0';
+  ctx.fillText(`Dive ${Math.min(dive+1,DIVES)}/${DIVES} · Depth ${depth*10}m · Banked ${banked}/${C.target}${C.crown ? (crownBanked?' 👑✔':' 👑?') : ''}`, 18, 38, Math.min(uw-150, 340));
+  // air
+  ctx.fillText('Air', 18, 60); for (let i=0;i<Math.max(MAXAIR, air);i++){ ctx.fillStyle = i < air ? (air <= 3 ? '#ff6a5a' : '#7ad8ff') : '#ffffff22'; rr(48+i*14, 61, 10, 14, 3); ctx.fill(); }
+  ctx.fillStyle = '#f6ead0'; ctx.fillText(`Haul ${haulVal()} (${haul.length}) · Score ${total} · Best ${best}`, 18, 84, Math.min(uw-150, 340));
+  // tools
+  ctx.font = '22px serif'; tools.forEach((tk,i)=>{ ctx.fillText(TOOL[tk].icon, 18 + i*30, 118); });
+  ctx.restore();
+  $('ascCost').textContent = `costs ${ascendCost()} air · banks ${haulVal()}`;
+}
+
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now-last)/1000); last = now; t += dt;
+  if (state === 'play') { busy -= dt; music(dt); }
+  viewDepth += (depth - viewDepth) * Math.min(1, dt*3);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  shake = Math.max(0, shake - dt*30);
+  ctx.save(); ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+  drawScene(dt);
+  if (state !== 'title' && state !== 'story') { hand.forEach((c,i)=>drawCard(c,i)); drawHUD(); }
+  // particles
+  for (let i=parts.length-1;i>=0;i--){ const p = parts[i]; p.life -= dt; if (p.life<=0){parts.splice(i,1);continue;} p.x += p.vx*dt; p.y += p.vy*dt; p.vx *= 0.96; p.vy *= 0.96; ctx.globalAlpha = Math.min(1,p.life*2); ctx.fillStyle = p.col; ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s); }
+  ctx.globalAlpha = 1;
+  for (let i=floats.length-1;i>=0;i--){ const f = floats[i]; f.life -= dt; f.y -= 30*dt; if (f.life<=0){floats.splice(i,1);continue;} ctx.globalAlpha = Math.min(1, f.life); ctx.font = `bold ${f.size}px Georgia`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineWidth = 4; ctx.strokeStyle = '#000a'; ctx.strokeText(f.txt, f.x, f.y, W-20); ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y, W-20); }
+  ctx.globalAlpha = 1;
+  if (flash > 0) { flash -= dt; ctx.globalAlpha = Math.max(0, flash)*0.6; ctx.fillStyle = flashCol; ctx.fillRect(-20,-20,W+40,H+40); ctx.globalAlpha = 1; }
+  if (state==='play' && air <= 3) { ctx.globalAlpha = 0.25+Math.sin(t*6)*0.15; ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 16; ctx.strokeRect(0,0,W,H); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+requestAnimationFrame(frame);
+
+window.__autoPause = () => { if (state === 'play') togglePause(); };
+window.__bd = {
+  get state(){ return state; }, get chapter(){ return chap; }, get dive(){ return dive; }, get depth(){ return depth; }, get air(){ return air; },
+  get haul(){ return haulVal(); }, get banked(){ return banked; }, get score(){ return total; }, get hand(){ return hand.map(c=>c.kind+(c.tool?':'+c.tool:'')+(c.value?':'+c.value:'')); },
+  goto(n){ audio(); startChapter(Math.max(0, Math.min(CH.length-1, n))); startDive(); return CH[chap].title; },
+  pick(i){ busy = 0; pick(i); }, ascend(){ busy = 0; ascend(); }, bank(n){ banked += n; }, giveCrown(){ crownBanked = true; }, setAir(n){ air = n; },
+};
+</script>
+</body>
+</html>
