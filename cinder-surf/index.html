@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Cinder Surf</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a0805">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Cinder Surf: ride an obsidian board down roaring lava rivers as Ember the salamander. 10 volcanic runs.">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#1a0805;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff3e0}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{touch-action:manipulation;font-family:inherit}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:radial-gradient(ellipse at center,rgba(60,14,4,.55),rgba(10,2,0,.88));z-index:20}
+.hidden{display:none!important}
+.card{background:linear-gradient(160deg,rgba(52,18,10,.96),rgba(22,8,6,.96));border:2px solid #ff7a2a;border-radius:18px;padding:22px 24px;max-width:560px;width:100%;box-sizing:border-box;
+  box-shadow:0 0 40px rgba(255,100,20,.35),inset 0 0 30px rgba(255,80,0,.12);text-align:center}
+h1{margin:0 0 4px;font-size:clamp(34px,7vw,56px);letter-spacing:2px;color:#ffd24a;text-shadow:0 0 18px #ff5a00,0 3px 0 #8a2300}
+h2{margin:0 0 8px;color:#ffcf5a;font-size:clamp(22px,4.5vw,32px);text-shadow:0 0 12px #ff5a00}
+p{margin:6px 0;line-height:1.4;color:#ffe2c4}
+.sub{color:#ffb77a;font-style:italic}
+.btn{background:linear-gradient(#ff9a3a,#e04a10);color:#fff;border:0;border-radius:12px;padding:12px 26px;font-size:19px;font-weight:bold;margin:8px 5px;cursor:pointer;
+  box-shadow:0 4px 0 #7a2000,0 0 18px rgba(255,120,30,.5);min-height:48px}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #7a2000}
+.btn.alt{background:linear-gradient(#5b3b6e,#36204a);box-shadow:0 4px 0 #1b0e26}
+table.keys{margin:8px auto;border-collapse:collapse;font-size:14px}
+table.keys td{padding:3px 8px;text-align:left;color:#ffe2c4}
+table.keys td:first-child{color:#ffd24a;font-weight:bold;text-align:right}
+#lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+#lvgrid button{min-height:48px;border-radius:10px;border:1px solid #ff8a3a;background:#3a160c;color:#ffe2c4;font-size:15px;cursor:pointer;padding:2px}
+#lvgrid button:disabled{opacity:.35;cursor:default}
+#lvgrid button small{display:block;color:#ffd24a;font-size:11px}
+#hud{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:5;pointer-events:none;text-shadow:0 2px 4px #000,0 0 8px #000;font-size:15px}
+#hud .big{font-size:22px;font-weight:bold;color:#ffd24a}
+#hud .lv{font-size:14px;color:#ffb77a}
+#hearts{font-size:20px;letter-spacing:2px}
+#prog{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));width:min(40vw,320px);height:12px;border-radius:7px;background:rgba(0,0,0,.45);border:1px solid rgba(255,160,80,.7);z-index:5;overflow:visible;pointer-events:none}
+#progFill{height:100%;width:0;border-radius:7px;background:linear-gradient(90deg,#ff5a00,#ffd24a)}
+#progChase{position:absolute;top:-4px;width:6px;height:20px;background:#ff2a00;border-radius:3px;box-shadow:0 0 8px #ff2a00;display:none}
+#topBtns{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:25;display:flex;gap:8px}
+#topBtns button{min-width:46px;min-height:46px;border-radius:12px;border:1px solid rgba(255,160,80,.7);background:rgba(30,8,4,.55);color:#ffe2c4;font-size:20px;cursor:pointer}
+#toast{position:fixed;left:50%;top:28%;transform:translate(-50%,-50%);font-size:clamp(26px,6vw,46px);font-weight:bold;color:#ffd24a;text-shadow:0 0 18px #ff4a00,0 3px 0 #6a1a00;z-index:6;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+#warn{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:18px;font-weight:bold;color:#ff4a2a;text-shadow:0 0 10px #000;z-index:6;pointer-events:none;display:none}
+#touch{display:none;position:fixed;inset:0;z-index:4;pointer-events:none}
+#touch .tb{position:absolute;pointer-events:auto;width:78px;height:78px;border-radius:50%;background:rgba(255,140,60,.22);border:2px solid rgba(255,200,140,.55);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;touch-action:none}
+#touch .tb.on{background:rgba(255,180,80,.5)}
+#tL{left:calc(16px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))}
+#tR{left:calc(106px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))}
+#tJ{right:calc(16px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:92px!important;height:92px!important;font-size:18px!important;font-weight:bold}
+#tB{right:calc(118px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:64px!important;height:64px!important;font-size:22px!important}
+body.touch #touch{display:block}
+@media (max-width:640px){#prog{top:calc(62px + env(safe-area-inset-top));left:auto;right:calc(10px + env(safe-area-inset-right));transform:none;width:120px}}
+@media (pointer:coarse){#touch{display:block}}
+.stars{font-size:40px;letter-spacing:6px;margin:6px 0;color:#ffd24a;text-shadow:0 0 12px #ff6a00}
+.dim{opacity:.25}
+</style>
+<script>
+/* iOS / touch hardening: audio unlock+resume, no zoom/scroll, safe-area insets, rotation resize */
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div class="lv" id="hLv">Level 1 · Ember Creek</div>
+  <div class="big" id="hScore">0</div>
+  <div id="hGems">◆ 0 / 0</div>
+  <div id="hearts">❤❤❤</div>
+</div>
+<div id="prog" class="hidden"><div id="progFill"></div><div id="progChase"></div></div>
+<div id="topBtns"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<div id="toast"></div>
+<div id="warn">🔥 ERUPTION BEHIND YOU!</div>
+<div id="touch">
+  <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
+  <div class="tb" id="tB">⚡</div><div class="tb" id="tJ">JUMP</div>
+</div>
+
+<div class="overlay" id="ovTitle"><div class="card">
+  <h1>CINDER SURF</h1>
+  <p class="sub">Ember the salamander rides an obsidian board down the rivers of Mount Kaldra.</p>
+  <p>Carve through ten roaring lava runs. Grab glowing <b style="color:#7ff0ff">starglass</b>, jump boulders and geysers, and reach the end of each river.</p>
+  <table class="keys">
+    <tr><td>← → / A D</td><td>Steer</td></tr>
+    <tr><td>↑ / W</td><td>Push faster &nbsp; ↓ / S slow down</td></tr>
+    <tr><td>Space</td><td>Jump (clear rocks, geysers, sinkholes)</td></tr>
+    <tr><td>Shift / E</td><td>Ember boost (when the meter is full)</td></tr>
+    <tr><td>Touch / Mouse</td><td>◀ ▶ buttons or hold either side · tap top half = jump</td></tr>
+    <tr><td>P / Esc · M</td><td>Pause · Mute</td></tr>
+  </table>
+  <div id="lvgrid"></div>
+  <button class="btn" id="bStart">Start Run</button>
+  <p id="tBest" class="sub"></p>
+</div></div>
+
+<div class="overlay hidden" id="ovIntro"><div class="card">
+  <h2 id="iTitle">Level 1</h2>
+  <p id="iTip"></p>
+  <p class="sub" id="iGoal"></p>
+  <button class="btn" id="bGo">Ride!</button>
+</div></div>
+
+<div class="overlay hidden" id="ovPause"><div class="card">
+  <h2>Paused</h2><p>Cool down, then dive back in.</p>
+  <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bQuit">Title</button>
+</div></div>
+
+<div class="overlay hidden" id="ovDone"><div class="card">
+  <h2 id="dTitle">River Cleared!</h2>
+  <div class="stars" id="dStars">★★★</div>
+  <p id="dInfo"></p>
+  <button class="btn" id="bNext">Next River</button><button class="btn alt" id="bRetry2">Retry</button>
+</div></div>
+
+<div class="overlay hidden" id="ovOver"><div class="card">
+  <h2 id="oTitle">Wiped Out!</h2>
+  <p id="oInfo"></p>
+  <button class="btn" id="bRetry">Try Again</button><button class="btn alt" id="bQuit2">Title</button>
+</div></div>
+
+<div class="overlay hidden" id="ovWin"><div class="card">
+  <h1 style="font-size:40px">Kaldra Conquered!</h1>
+  <p>Ember rode the Great Eruption all the way to the sea and became the first salamander to surf every river of Mount Kaldra.</p>
+  <div class="stars" id="wStars"></div>
+  <p id="wInfo"></p>
+  <button class="btn" id="bWin">Back to Title</button>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const SAVE_KEY = 'cinder-surf-save';
+const save = Object.assign({ unlocked: 1, stars: [], best: 0, lvBest: [] }, LS.get(SAVE_KEY, {}));
+const coarse = matchMedia('(pointer:coarse)').matches;
+
+// ---------- levels ----------
+const LEVELS = [
+  { name: 'Ember Creek', tip: 'A gentle first river. Steer around basalt boulders and scoop up starglass.', len: 900, W: 15, amp: 4, speed: 20, sky: 0x3a1408, fog: [40, 230], d: { rock: 3, gem: 5, boost: 1 } },
+  { name: 'Basalt Bends', tip: 'The river twists hard here. Hug the bends and watch the walls!', len: 1000, W: 13, amp: 11, speed: 22, sky: 0x40160a, fog: [40, 220], d: { rock: 4, gem: 5, boost: 1, crust: 1 } },
+  { name: 'Geyser Gulch', tip: 'Bubbling rings erupt into fire columns. Dodge or jump when they glow.', len: 1050, W: 14, amp: 6, speed: 23, sky: 0x4a1a0a, fog: [40, 220], d: { rock: 3, gem: 5, geyser: 4, boost: 1 } },
+  { name: 'Ash Fall', tip: 'Smoke hides the way and rocks rain from the sky. Watch for their shadows.', len: 1100, W: 14, amp: 6, speed: 24, sky: 0x5a4a44, fog: [10, 95], fall: 1.0, d: { rock: 2, gem: 5, geyser: 1, boost: 1 } },
+  { name: 'Obsidian Rapids', tip: 'Ramps and boost pads everywhere. Go fast and catch big air for trick points!', len: 1200, W: 14, amp: 7, speed: 26, sky: 0x2a0c1e, fog: [40, 230], d: { rock: 3, gem: 6, ramp: 3, boost: 3 } },
+  { name: 'Lavafall Leap', tip: 'Swirling sinkholes span the river. JUMP over them, or hit a ramp.', len: 1200, W: 13, amp: 7, speed: 27, sky: 0x48120a, fog: [40, 220], d: { rock: 2, gem: 5, sink: 3, ramp: 2, boost: 1 } },
+  { name: 'Night Flow', tip: 'The sky has gone dark. Only the lava and your lantern light the way.', len: 1250, W: 14, amp: 8, speed: 27, sky: 0x050206, fog: [8, 80], dark: true, d: { rock: 4, gem: 5, geyser: 2, boost: 1 } },
+  { name: 'Crust Breaker', tip: 'Cooling crust slabs slow you down. Thread between them and keep your speed.', len: 1300, W: 15, amp: 8, speed: 29, sky: 0x3a1a12, fog: [40, 220], d: { rock: 3, gem: 5, crust: 4, sink: 1, boost: 2 } },
+  { name: 'Pyroclast Pass', tip: 'Giant boulders roll across the river. Time your gaps!', len: 1350, W: 15, amp: 9, speed: 30, sky: 0x461408, fog: [30, 200], fall: 2.2, d: { rock: 2, gem: 5, roll: 4, geyser: 2, boost: 1 } },
+  { name: 'The Great Eruption', tip: 'Mount Kaldra blows! Outrun the wall of fire all the way to the sea!', len: 1500, W: 14, amp: 9, speed: 31, sky: 0x5a0c04, fog: [30, 200], chase: true, fall: 1.6, d: { rock: 3, gem: 5, geyser: 2, sink: 1, roll: 2, ramp: 1, boost: 2 } },
+];
+
+// ---------- rng ----------
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rnd = mulberry(1);
+const R = (a, b) => a + rnd() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ---------- three setup ----------
+const renderer = new THREE.WebGLRenderer({ antialias: !coarse, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 700);
+scene.fog = new THREE.Fog(0x3a1408, 40, 220);
+scene.background = new THREE.Color(0x3a1408);
+const hemi = new THREE.HemisphereLight(0xff9a60, 0x220806, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffc890, 1.1); sun.position.set(-30, 60, 20); scene.add(sun);
+const lavaLight = new THREE.PointLight(0xff6a20, 30, 30, 1.6); scene.add(lavaLight);
+const lantern = new THREE.PointLight(0x9ff0ff, 0, 26, 1.5); scene.add(lantern);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 82 : 65; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// lava texture
+function makeLavaTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#b52a06'; g.fillRect(0, 0, 256, 256);
+  const r2 = mulberry(77);
+  const blob = (x, y, r, col) => { for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } };
+  for (let i = 0; i < 40; i++) blob(r2() * 256, r2() * 256, 20 + r2() * 50, 'rgba(255,120,20,0.8)');
+  for (let i = 0; i < 40; i++) blob(r2() * 256, r2() * 256, 8 + r2() * 26, 'rgba(255,220,80,0.85)');
+  for (let i = 0; i < 26; i++) blob(r2() * 256, r2() * 256, 10 + r2() * 26, 'rgba(70,10,2,0.6)');
+  g.strokeStyle = 'rgba(60,8,0,0.55)'; g.lineWidth = 2;
+  for (let i = 0; i < 18; i++) { let x = r2() * 256, y = r2() * 256; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r2() - .5) * 40; y += (r2() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const lavaTex = makeLavaTex();
+const lavaMat = new THREE.MeshBasicMaterial({ map: lavaTex });
+const bankMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 });
+function chevronTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 128); g.strokeStyle = '#fff36a'; g.lineWidth = 10; g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { const y = 30 + i * 36; g.beginPath(); g.moveTo(8, y + 16); g.lineTo(32, y - 6); g.lineTo(56, y + 16); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function swirlTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.6, '#2a0400'); gr.addColorStop(1, 'rgba(120,20,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,120,30,.8)'; g.lineWidth = 3;
+  for (let a = 0; a < 4; a++) { g.beginPath(); for (let k = 0; k < 40; k++) { const r = k * 1.5, an = a * Math.PI / 2 + k * 0.18; g.lineTo(64 + Math.cos(an) * r, 64 + Math.sin(an) * r); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const G = {
+  rock: new THREE.DodecahedronGeometry(1, 0),
+  gem: new THREE.OctahedronGeometry(0.45, 0),
+  ring: new THREE.TorusGeometry(1.3, 0.25, 6, 16),
+  col: new THREE.CylinderGeometry(0.9, 1.4, 12, 10, 1, true),
+  disk: new THREE.CircleGeometry(1.3, 16),
+  plane: new THREE.PlaneGeometry(1, 1),
+  ramp: new THREE.BoxGeometry(3.4, 0.3, 4),
+  box: new THREE.BoxGeometry(1, 1, 1),
+};
+const M = {
+  rock: new THREE.MeshStandardMaterial({ color: 0x3a3236, roughness: 0.9, flatShading: true, emissive: 0x3a0800, emissiveIntensity: 0.6 }),
+  roll: new THREE.MeshStandardMaterial({ color: 0x4a2a20, roughness: 0.8, flatShading: true, emissive: 0xff3a00, emissiveIntensity: 0.35 }),
+  gem: new THREE.MeshStandardMaterial({ color: 0x7ff0ff, emissive: 0x30c8ff, emissiveIntensity: 1.3, flatShading: true, roughness: 0.2 }),
+  ring: new THREE.MeshStandardMaterial({ color: 0x2a1a18, emissive: 0xff5a00, emissiveIntensity: 0.4, flatShading: true }),
+  col: new THREE.MeshBasicMaterial({ color: 0xffb02a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+  warnDisk: new THREE.MeshBasicMaterial({ color: 0xffee66, transparent: true, opacity: 0.6, depthWrite: false }),
+  boost: new THREE.MeshBasicMaterial({ map: chevronTex(), transparent: true, depthWrite: false }),
+  sink: new THREE.MeshBasicMaterial({ map: swirlTex(), transparent: true, depthWrite: false }),
+  ramp: new THREE.MeshStandardMaterial({ color: 0x2a1640, emissive: 0x8a3aff, emissiveIntensity: 0.45, flatShading: true, roughness: 0.3 }),
+  crust: new THREE.MeshStandardMaterial({ color: 0x2e2626, emissive: 0x401000, emissiveIntensity: 0.7, flatShading: true, roughness: 1 }),
+  shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }),
+  wall: new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+};
+
+// ---------- player model ----------
+const player = new THREE.Group(); scene.add(player);
+const rider = new THREE.Group(); player.add(rider);
+{
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 2.4), new THREE.MeshStandardMaterial({ color: 0x1a0e2a, roughness: 0.2, metalness: 0.4, flatShading: true }));
+  board.position.y = 0.1; rider.add(board);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.05, 2.5), new THREE.MeshBasicMaterial({ color: 0x8af0ff })); edge.position.y = 0.03; rider.add(edge);
+  const skin = new THREE.MeshStandardMaterial({ color: 0x2fd09a, roughness: 0.5, flatShading: true });
+  const spot = new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xff8a00, emissiveIntensity: 0.5 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), skin); body.scale.set(1, 0.85, 1.9); body.position.set(0, 0.55, 0.05); rider.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), skin); head.scale.set(1.1, 0.85, 1.25); head.position.set(0, 0.78, -0.78); rider.add(head);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); eye.position.set(s * 0.17, 0.92, -0.95); rider.add(eye);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), new THREE.MeshBasicMaterial({ color: 0x111111 })); pup.position.set(s * 0.18, 0.93, -1.02); rider.add(pup);
+    for (const z of [-0.4, 0.45]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.16), skin); leg.position.set(s * 0.33, 0.3, z); leg.rotation.z = s * 0.5; rider.add(leg); }
+  }
+  for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), spot); sp.position.set((i % 2 ? 0.14 : -0.14), 0.83, -0.35 + i * 0.22); rider.add(sp); }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.3, 8), skin); tail.rotation.x = Math.PI / 2; tail.position.set(0, 0.5, 1.15); rider.add(tail);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 12), new THREE.MeshStandardMaterial({ color: 0xff3a6a })); scarf.position.set(0, 0.7, -0.5); scarf.rotation.x = Math.PI / 2.4; rider.add(scarf);
+}
+const pShadow = new THREE.Mesh(G.disk, M.shadow); pShadow.rotation.x = -Math.PI / 2; pShadow.scale.set(0.6, 1.1, 1); scene.add(pShadow);
+
+// ---------- particles ----------
+const PN = coarse ? 260 : 520;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3);
+const pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pMax = new Float32Array(PN);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ map: dotTex, size: 0.55, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+pts.frustumCulled = false; scene.add(pts);
+let pIdx = 0;
+function emit(x, y, z, n, col, spd = 6, up = 4, life = 0.8) {
+  const c = new THREE.Color(col);
+  for (let i = 0; i < n; i++) {
+    const k = pIdx = (pIdx + 1) % PN;
+    pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z;
+    pVel[k * 3] = (Math.random() - .5) * spd; pVel[k * 3 + 1] = Math.random() * up + up * 0.3; pVel[k * 3 + 2] = (Math.random() - .5) * spd;
+    pLife[k] = pMax[k] = life * (0.6 + Math.random() * 0.6);
+    pCol[k * 3] = c.r; pCol[k * 3 + 1] = c.g; pCol[k * 3 + 2] = c.b;
+  }
+}
+function updParticles(dt) {
+  for (let k = 0; k < PN; k++) {
+    if (pLife[k] <= 0) { pPos[k * 3 + 1] = -999; continue; }
+    pLife[k] -= dt; pVel[k * 3 + 1] -= 9 * dt;
+    pPos[k * 3] += pVel[k * 3] * dt; pPos[k * 3 + 1] += pVel[k * 3 + 1] * dt; pPos[k * 3 + 2] += pVel[k * 3 + 2] * dt;
+    const f = Math.max(0, pLife[k] / pMax[k]); pCol[k * 3] *= 0.985 + f * 0.015; pCol[k * 3 + 1] *= 0.97 + f * 0.03; pCol[k * 3 + 2] *= 0.96 + f * 0.04;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+// ambient embers
+const EN = coarse ? 70 : 150;
+const eGeo = new THREE.BufferGeometry(); const ePos = new Float32Array(EN * 3);
+eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
+const embers = new THREE.Points(eGeo, new THREE.PointsMaterial({ map: dotTex, size: 0.4, color: 0xffaa44, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+embers.frustumCulled = false; scene.add(embers);
+
+// ---------- world ----------
+let LV = LEVELS[0], li = 0, world = null;
+let cxA = [0, 0, 0], cxF = [0, 0, 0], cxP = [0, 0, 0];
+function cx(d) { return cxA[0] * Math.sin(d * cxF[0] + cxP[0]) + cxA[1] * Math.sin(d * cxF[1] + cxP[1]) + cxA[2] * Math.sin(d * cxF[2] + cxP[2]); }
+function hash(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+let obs = [], gemTotal = 0, volcano = null, finishMesh = null, wallMesh = null;
+function disposeWorld() {
+  if (!world) return;
+  scene.remove(world);
+  world.traverse(o => { if (o.isMesh && o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); });
+  world = null;
+}
+function buildWorld(i) {
+  disposeWorld();
+  li = i; LV = LEVELS[i]; rnd = mulberry(1000 + i * 77);
+  world = new THREE.Group(); scene.add(world);
+  const L = LV;
+  cxA = [L.amp, L.amp * 0.45, L.amp * 0.2]; cxF = [0.011 + i * 0.0006, 0.027, 0.061]; cxP = [R(0, 6), R(0, 6), R(0, 6)];
+  const offs = cx(0); cxP = cxP; // keep
+  const start = -60, end = L.len + 160, step = 2, N = Math.ceil((end - start) / step);
+  // lava ribbon
+  const lv = [], luv = [], lidx = [];
+  for (let k = 0; k <= N; k++) {
+    const d = start + k * step, c = cx(d);
+    lv.push(c - L.W / 2 - 1, 0, -d, c + L.W / 2 + 1, 0, -d); luv.push(0, d / 12, 1.4, d / 12);
+    if (k < N) { const a = k * 2; lidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lv, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2)); lg.setIndex(lidx);
+  world.add(new THREE.Mesh(lg, lavaMat));
+  // banks
+  const cols = L.dark ? [[0.06, 0.05, 0.07], [0.12, 0.08, 0.08]] : [[0.16, 0.12, 0.12], [0.3, 0.2, 0.17]];
+  for (const side of [-1, 1]) {
+    const bv = [], bc = [], bi = []; const prof = [[0, -0.3], [1.2, 1.6], [3.5, 3.2], [9, 4.5], [22, 9], [45, 16]];
+    const P = prof.length;
+    for (let k = 0; k <= N; k++) {
+      const d = start + k * step, c = cx(d);
+      for (let p = 0; p < P; p++) {
+        const jit = p > 0 ? (hash(k, p * 7 + side) - .5) * (p * 0.9) : 0;
+        bv.push(c + side * (L.W / 2 + prof[p][0] + jit * 0.3), prof[p][1] + jit, -d);
+        const glow = p === 0 ? 1 : p === 1 ? 0.35 : 0;
+        const base = cols[(hash(k >> 2, p) > 0.5) ? 1 : 0], sh = 0.8 + hash(k, p) * 0.4;
+        bc.push(base[0] * sh + glow * 0.9, base[1] * sh + glow * 0.3, base[2] * sh + glow * 0.05);
+      }
+      if (k < N) for (let p = 0; p < P - 1; p++) {
+        const a = k * P + p, b = a + P;
+        if (side < 0) bi.push(a, a + 1, b, a + 1, b + 1, b); else bi.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bv, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); bg.setIndex(bi);
+    bg.computeVertexNormals(); world.add(new THREE.Mesh(bg, bankMat));
+  }
+  // bank boulders (instanced)
+  const nB = Math.floor((end - start) / 7);
+  const inst = new THREE.InstancedMesh(G.rock, M.rock, nB * 2); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  let n = 0;
+  for (let k = 0; k < nB; k++) for (const side of [-1, 1]) {
+    const d = start + k * 7 + R(0, 5), s = R(0.6, 2.2);
+    e.set(R(0, 3), R(0, 3), R(0, 3)); q.setFromEuler(e);
+    m4.compose(new THREE.Vector3(cx(d) + side * (L.W / 2 + R(1.5, 7)), R(1, 3), -d), q, new THREE.Vector3(s, s * R(0.6, 1.2), s));
+    inst.setMatrixAt(n++, m4);
+  }
+  inst.count = n; world.add(inst);
+  // volcano backdrop
+  const vg = new THREE.ConeGeometry(160, 150, 14, 1, true); const vm = new THREE.MeshBasicMaterial({ color: L.dark ? 0x0c0608 : 0x2a1010, fog: false });
+  volcano = new THREE.Mesh(vg, vm); volcano.position.set(cx(L.len) + 40, 40, -L.len - 380); world.add(volcano);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(30, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff6a1a, fog: false, transparent: true, opacity: 0.8 })); glow.position.set(volcano.position.x, 118, volcano.position.z); glow.scale.y = 0.5; world.add(glow);
+  // finish arch
+  finishMesh = new THREE.Group();
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 9, 8), M.rock); p.position.set(s * (L.W / 2 + 0.6), 4, 0); finishMesh.add(p); }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(L.W + 2.5, 1.2, 0.6), new THREE.MeshBasicMaterial({ color: 0x7ff0ff })); bar.position.y = 8.6; finishMesh.add(bar);
+  finishMesh.position.set(cx(L.len), 0, -L.len); world.add(finishMesh);
+  // obstacles
+  obs = []; gemTotal = 0;
+  const D = L.d, keys = Object.keys(D), tot = keys.reduce((s, k) => s + D[k], 0);
+  let d = 70;
+  while (d < L.len - 40) {
+    let r = rnd() * tot, kind = keys[0];
+    for (const k of keys) { r -= D[k]; if (r <= 0) { kind = k; break; } }
+    d += place(kind, d);
+    d += R(8, 15) * (26 / L.speed) ** -0.3;
+  }
+  // eruption wall
+  wallMesh = null;
+  if (L.chase) {
+    wallMesh = new THREE.Group();
+    const w1 = new THREE.Mesh(new THREE.PlaneGeometry(L.W + 30, 26), M.wall); w1.position.y = 11; wallMesh.add(w1);
+    const w2 = new THREE.Mesh(new THREE.PlaneGeometry(L.W + 30, 18), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); w2.position.set(0, 7, 2); wallMesh.add(w2);
+    world.add(wallMesh);
+  }
+  obs.sort((a, b) => a.d - b.d);
+  // scene look
+  scene.background.setHex(L.sky); scene.fog.color.setHex(L.sky); scene.fog.near = L.fog[0]; scene.fog.far = L.fog[1];
+  hemi.intensity = L.dark ? 0.12 : 0.9; sun.intensity = L.dark ? 0.05 : 1.1; lantern.intensity = L.dark ? 60 : 0;
+}
+function addMesh(geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); world.add(m); return m; }
+function place(kind, d) {
+  const L = LV, hw = L.W / 2 - 1.2;
+  if (kind === 'rock') {
+    const n = rnd() < 0.35 ? 2 : 1; const used = [];
+    for (let k = 0; k < n; k++) {
+      let u = R(-hw, hw); if (used.length && Math.abs(u - used[0]) < 4) u = -used[0]; used.push(u);
+      const s = R(0.9, 1.5); const m = addMesh(G.rock, M.rock, cx(d) + u, s * 0.4, -d); m.scale.set(s, s * 0.9, s); m.rotation.set(R(0, 3), R(0, 3), 0);
+      obs.push({ t: 'rock', d, u, r: s * 0.9, m });
+    }
+    if (rnd() < 0.5) gemLine(d + 6, used[0] > 0 ? -hw * 0.6 : hw * 0.6, 4, 0);
+    return 4;
+  }
+  if (kind === 'gem') {
+    const pat = rnd();
+    if (pat < 0.4) gemLine(d, R(-hw, hw), 6, 0);
+    else if (pat < 0.75) { const u0 = R(-hw, 0), u1 = R(0, hw); gemLine(d, u0, 7, (u1 - u0) / 6); }
+    else { const u = R(-hw * 0.5, hw * 0.5); for (let k = 0; k < 7; k++) gem(d + k * 3.2, u + Math.sin(k * 0.9) * 3, 1); }
+    return 22;
+  }
+  if (kind === 'boost') { const u = R(-hw, hw); const m = addMesh(G.plane, M.boost, cx(d) + u, 0.06, -d); m.rotation.x = -Math.PI / 2; m.scale.set(2.6, 4, 1); obs.push({ t: 'boost', d, u, r: 1.4, m }); gemLine(d + 8, u, 4, 0); return 10; }
+  if (kind === 'geyser') {
+    const u = R(-hw, hw); const ring = addMesh(G.ring, M.ring, cx(d) + u, 0.1, -d); ring.rotation.x = -Math.PI / 2;
+    const disk = addMesh(G.disk, M.warnDisk.clone(), cx(d) + u, 0.08, -d); disk.rotation.x = -Math.PI / 2;
+    const col = addMesh(G.col, M.col, cx(d) + u, 6, -d); col.visible = false;
+    obs.push({ t: 'geyser', d, u, r: 1.6, m: ring, disk, col, per: R(2.2, 3.2), ph: R(0, 3), on: false });
+    if (rnd() < 0.5) { const u2 = clamp(-u + R(-2, 2), -hw, hw); const r2 = addMesh(G.ring, M.ring, cx(d + 5) + u2, 0.1, -(d + 5)); r2.rotation.x = -Math.PI / 2; const d2 = addMesh(G.disk, M.warnDisk.clone(), cx(d + 5) + u2, 0.08, -(d + 5)); d2.rotation.x = -Math.PI / 2; const c2 = addMesh(G.col, M.col, cx(d + 5) + u2, 6, -(d + 5)); c2.visible = false; obs.push({ t: 'geyser', d: d + 5, u: u2, r: 1.6, m: r2, disk: d2, col: c2, per: R(2.2, 3.2), ph: R(0, 3), on: false }); }
+    return 8;
+  }
+  if (kind === 'ramp') {
+    const u = R(-hw + 1, hw - 1); const m = addMesh(G.ramp, M.ramp, cx(d) + u, 0.5, -d); m.rotation.x = 0.28;
+    obs.push({ t: 'ramp', d, u, r: 1.9, m });
+    for (let k = 0; k < 6; k++) gem(d + 6 + k * 4, u, 2.2 + Math.sin((k + 0.5) / 6 * Math.PI) * 4.2);
+    return 30;
+  }
+  if (kind === 'sink') {
+    const n = Math.ceil(L.W / 2.8); const ms = [];
+    for (let k = 0; k < n; k++) { const u = -L.W / 2 + 1.4 + k * (L.W - 2.8) / (n - 1); const m = addMesh(G.plane, M.sink, cx(d) + u, 0.05, -d); m.rotation.x = -Math.PI / 2; m.scale.set(3.2, 3.2, 1); ms.push(m); }
+    obs.push({ t: 'sink', d, u: 0, r: L.W, w: 1.4, ms });
+    if (rnd() < 0.5) { const u = R(-hw, hw); const m = addMesh(G.ramp, M.ramp, cx(d - 9) + u, 0.5, -(d - 9)); m.rotation.x = 0.28; obs.push({ t: 'ramp', d: d - 9, u, r: 1.9, m }); }
+    for (let k = 0; k < 3; k++) gem(d - 2 + k * 2, R(-hw, hw) * 0.5, 2.4);
+    return 12;
+  }
+  if (kind === 'crust') {
+    const w = R(3.5, 6), len = R(8, 16), u = R(-hw + w / 2 - 1, hw - w / 2 + 1);
+    const m = addMesh(G.box, M.crust, cx(d + len / 2) + u, 0.06, -(d + len / 2)); m.scale.set(w, 0.18, len);
+    obs.push({ t: 'crust', d: d + len / 2, u, w: w / 2, l: len / 2, r: len / 2, m });
+    gemLine(d, u > 0 ? u - w / 2 - 1.8 : u + w / 2 + 1.8, 5, 0);
+    return len;
+  }
+  if (kind === 'roll') {
+    const s = R(1.4, 2.0); const m = addMesh(G.rock, M.roll, cx(d), s, -d); m.scale.setScalar(s);
+    obs.push({ t: 'roll', d, u: 0, r: s * 0.95, s, m, w: R(0.7, 1.2), ph: R(0, 6) });
+    return 10;
+  }
+  return 5;
+}
+function gem(d, u, y) { const m = addMesh(G.gem, M.gem, cx(d) + u, y, -d); obs.push({ t: 'gem', d, u, y, r: 1.0, m }); gemTotal++; }
+function gemLine(d, u, n, du) { const hw = LV.W / 2 - 1; for (let k = 0; k < n; k++) gem(d + k * 3, clamp(u + du * k, -hw, hw), 1); }
+
+// ---------- state ----------
+let state = 'title', muted = LS.get('cinder-surf-muted', false);
+let pd = 0, pu = 0, vu = 0, py = 0, vy = 0, speed = 0, hearts = 3, gems = 0, score = 0, runScore = 0, inv = 0, boostT = 0, meter = 0, airT = 0, levelT = 0, chaseD = -80, trick = 0;
+let shake = 0, t = 0, fallT = 0, hits = 0, onCrust = false;
+const falling = [];
+const input = { left: false, right: false, up: false, down: false };
+let ptrSteer = 0;
+
+function startLevel(i) {
+  buildWorld(i);
+  pd = 0; pu = 0; vu = 0; py = 0; vy = 0; speed = LV.speed * 0.5; hearts = 3; gems = 0; score = 0; inv = 0; boostT = 0; meter = 0; airT = 0; levelT = 0; hits = 0; trick = 0;
+  chaseD = -70; fallT = 2; falling.length = 0;
+  for (let k = 0; k < PN; k++) pLife[k] = 0;
+  $('hLv').textContent = `Level ${i + 1} · ${LV.name}`;
+  $('progChase').style.display = LV.chase ? 'block' : 'none';
+  $('iTitle').textContent = `Level ${i + 1}: ${LV.name}`;
+  $('iTip').textContent = LV.tip;
+  $('iGoal').textContent = `${LV.len} m of lava · ${gemTotal} starglass · ★ finish · ★★ 60% starglass · ★★★ 90%`;
+  show('ovIntro'); state = 'intro'; hudShow(true); placeCamera(1);
+}
+function go() { hide('ovIntro'); state = 'play'; toast('GO!'); sfx('go'); startMusic(); }
+function show(id) { $(id).classList.remove('hidden'); }
+function hide(id) { $(id).classList.add('hidden'); }
+function hudShow(v) { for (const id of ['hud', 'prog']) $(id).classList.toggle('hidden', !v); }
+let toastT = 0;
+function toast(s, dur = 1.2) { const e = $('toast'); e.textContent = s; e.style.opacity = 1; toastT = dur; }
+
+function hurt(why) {
+  if (inv > 0) return;
+  hearts--; hits++; inv = 1.6; shake = 0.7; speed *= 0.55; sfx('hit');
+  const wx = cx(pd) + pu; emit(wx, 1, -pd, 40, 0xff8a2a, 9, 6, 0.9);
+  toast(why, 0.9);
+  if (hearts <= 0) gameOver('Wiped Out!', `Ember tumbled off the board at ${Math.floor(pd)} m on ${LV.name}.`);
+}
+function gameOver(title, info) {
+  state = 'over'; stopMusic(); sfx('die');
+  $('oTitle').textContent = title; $('oInfo').textContent = info + ` Score this river: ${score}.`;
+  show('ovOver');
+}
+function finishLevel() {
+  state = 'done'; stopMusic(); sfx('win');
+  const frac = gemTotal ? gems / gemTotal : 1;
+  const stars = 1 + (frac >= 0.6 ? 1 : 0) + (frac >= 0.9 ? 1 : 0);
+  const timeBonus = Math.max(0, Math.round((LV.len / LV.speed * 1.25 - levelT) * 50));
+  const heartBonus = Math.min(3, hearts) * 300;
+  score += timeBonus + heartBonus;
+  runScore += score;
+  save.stars[li] = Math.max(save.stars[li] || 0, stars);
+  save.lvBest[li] = Math.max(save.lvBest[li] || 0, score);
+  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, li + 2));
+  save.best = Math.max(save.best, runScore);
+  LS.set(SAVE_KEY, save);
+  if (li === LEVELS.length - 1) {
+    const all = save.stars.reduce((s, v) => s + (v || 0), 0);
+    $('wStars').textContent = '★ ' + all + ' / 30';
+    $('wInfo').textContent = `Run score: ${runScore} · Best: ${save.best}`;
+    show('ovWin'); state = 'win'; return;
+  }
+  $('dTitle').textContent = `${LV.name} cleared!`;
+  $('dStars').innerHTML = [0, 1, 2].map(k => `<span class="${k < stars ? '' : 'dim'}">★</span>`).join('');
+  $('dInfo').innerHTML = `Starglass ${gems}/${gemTotal} · Time ${levelT.toFixed(1)}s<br>Time bonus +${timeBonus} · Hearts +${heartBonus}<br><b>River score ${score}</b> · Run ${runScore} · Best ${save.best}`;
+  show('ovDone');
+}
+
+// ---------- update ----------
+function update(dt) {
+  t += dt;
+  lavaTex.offset.y -= dt * 0.18; lavaTex.offset.x = Math.sin(t * 0.3) * 0.03;
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+  if (state !== 'play') { updParticles(dt); return; }
+  const L = LV; levelT += dt;
+  // speed
+  let target = L.speed * (1 + (input.up ? 0.18 : 0) - (input.down ? 0.3 : 0));
+  if (boostT > 0) { boostT -= dt; target *= 1.5; }
+  onCrust = false;
+  // steer
+  const st = clamp((input.right ? 1 : 0) - (input.left ? 1 : 0) + ptrSteer, -1, 1);
+  const air = py > 0.05;
+  vu += (st * (air ? 11 : 16) - vu) * Math.min(1, dt * (air ? 4 : 8));
+  pu += vu * dt;
+  const lim = L.W / 2 - 0.7;
+  if (Math.abs(pu) > lim) {
+    pu = Math.sign(pu) * lim; vu *= -0.3; speed *= 1 - dt * 2;
+    if (Math.random() < 0.5) emit(cx(pd) + pu, 0.4, -pd, 2, 0xffd27a, 5, 3, 0.4);
+    if (Math.random() < 0.08) sfx('scrape');
+  }
+  // vertical
+  if (air || vy > 0) { vy -= 24 * dt; py += vy * dt; airT += dt; if (py <= 0) { py = 0; land(); } }
+  // obstacles
+  const wx = cx(pd) + pu;
+  for (const o of obs) {
+    if (o.d < pd - 25) continue; if (o.d > pd + 170) break;
+    if (o.t === 'gem' && o.m.visible) { o.m.rotation.y += dt * 3; o.m.position.y = o.y + Math.sin(t * 3 + o.d) * 0.15; }
+    if (o.t === 'geyser') {
+      const ph = ((t + o.ph) % o.per) / o.per; const warn = ph > 0.45 && ph < 0.75, on = ph >= 0.75;
+      o.disk.material.opacity = warn ? 0.3 + 0.5 * Math.abs(Math.sin(t * 18)) : 0.12; o.disk.scale.setScalar(warn ? 1 + (ph - 0.45) : 0.6);
+      o.col.visible = on; if (on) { o.col.scale.set(1 + Math.sin(t * 30) * 0.1, 0.4 + Math.min(1, (ph - 0.75) * 10) * 0.6, 1); o.col.position.y = o.col.scale.y * 6; }
+      if (on && !o.on && Math.abs(o.d - pd) < 60) { sfx('geyser'); emit(cx(o.d) + o.u, 1, -o.d, 14, 0xffc04a, 4, 12, 1.0); }
+      o.on = on;
+      if (on && Math.abs(o.d - pd) < o.r && Math.abs(o.u - pu) < o.r && py < 6) hurt('Scorched!');
+    }
+    if (o.t === 'roll') {
+      o.u = Math.sin(t * o.w + o.ph) * (L.W / 2 - o.s); o.m.position.x = cx(o.d) + o.u; o.m.rotation.z -= Math.cos(t * o.w + o.ph) * o.w * dt * 3;
+      if (Math.random() < 0.2 && Math.abs(o.d - pd) < 80) emit(o.m.position.x, 0.3, -o.d, 1, 0xff8a2a, 3, 2, 0.5);
+    }
+    const dd = Math.abs(o.d - pd);
+    if (o.t === 'crust') { if (dd < o.l && Math.abs(o.u - pu) < o.w + 0.3 && !air) onCrust = true; continue; }
+    if (o.t === 'sink') { if (dd < o.w && py < 0.5) hurt('Sucked under!'); continue; }
+    if (dd > (o.r || 1) + 0.6) continue;
+    const du = Math.abs(o.u - pu);
+    if (o.t === 'gem') { if (o.m.visible && du < 1.1 && Math.abs(o.y - (py + 0.7)) < 1.4) { o.m.visible = false; gems++; score += 100; meter = Math.min(1, meter + 0.07); sfx('gem'); emit(o.m.position.x, o.m.position.y, -o.d, 10, 0x7ff0ff, 5, 3, 0.5); } }
+    else if (o.t === 'rock' || o.t === 'roll') { if (du < o.r + 0.4 && py < o.r * 1.3) hurt(o.t === 'roll' ? 'Flattened!' : 'Crunch!'); }
+    else if (o.t === 'boost') { if (du < 1.5 && !air && boostT < 1.2) { boostT = 1.6; sfx('boost'); toast('BOOST!', 0.6); } }
+    else if (o.t === 'ramp') { if (du < 1.8 && !air && vy <= 0) { vy = 13; py = 0.6; airT = 0; trick = 1; sfx('jump'); emit(wx, 0.5, -pd, 18, 0xc08aff, 6, 4, 0.6); } }
+  }
+  if (onCrust) { target *= 0.55; if (Math.random() < 0.3) emit(wx, 0.2, -pd, 1, 0x887070, 3, 2, 0.4); }
+  speed += (target - speed) * Math.min(1, dt * (onCrust ? 4 : 2.2));
+  pd += speed * dt;
+  inv = Math.max(0, inv - dt);
+  // falling rocks
+  if (L.fall) {
+    fallT -= dt;
+    if (fallT <= 0) {
+      fallT = L.fall * R(0.6, 1.3);
+      const land = pd + speed * 1.8, u = clamp(pu + R(-4, 4), -L.W / 2 + 1.5, L.W / 2 - 1.5), s = R(1, 1.5);
+      const sh = addMesh(G.disk, M.shadow.clone(), cx(land) + u, 0.07, -land); sh.rotation.x = -Math.PI / 2; sh.scale.setScalar(0.3);
+      const m = addMesh(G.rock, M.roll, cx(land) + u, 30, -land); m.scale.setScalar(s);
+      falling.push({ d: land, u, s, m, sh, tt: 1.8, T: 1.8 });
+    }
+    for (let k = falling.length - 1; k >= 0; k--) {
+      const f = falling[k]; f.tt -= dt; const p = 1 - f.tt / f.T;
+      f.m.position.y = 30 * (1 - p * p) + f.s * 0.4; f.m.rotation.x += dt * 4; f.sh.scale.setScalar(0.3 + p * f.s * 0.9); f.sh.material.opacity = 0.2 + p * 0.5;
+      if (f.tt <= 0) {
+        world.remove(f.sh); f.m.position.y = f.s * 0.4;
+        const o = { t: 'rock', d: f.d, u: f.u, r: f.s * 0.9, m: f.m }; const idx = obs.findIndex(x => x.d > f.d); obs.splice(idx < 0 ? obs.length : idx, 0, o);
+        emit(cx(f.d) + f.u, 0.5, -f.d, 26, 0xff9a3a, 10, 7, 0.8);
+        if (Math.abs(f.d - pd) < 60) { shake = Math.max(shake, 0.35 * (1 - Math.abs(f.d - pd) / 60)); sfx('thud'); }
+        if (Math.abs(f.d - pd) < f.s + 0.8 && Math.abs(f.u - pu) < f.s + 0.6 && py < 2) hurt('Bonk!');
+        falling.splice(k, 1);
+      }
+    }
+  }
+  // chase
+  if (L.chase) {
+    const cs = L.speed * (0.86 + Math.min(0.14, levelT / 400));
+    chaseD += cs * dt; if (pd - chaseD > 90) chaseD = pd - 90;
+    const gap = pd - chaseD;
+    wallMesh.position.set(cx(chaseD), 0, -chaseD);
+    wallMesh.children[0].material.opacity = 0.7 + Math.sin(t * 20) * 0.15;
+    if (Math.random() < 0.7) emit(cx(chaseD) + R(-L.W / 2, L.W / 2), R(0, 12), -chaseD, 1, 0xffb04a, 3, 6, 0.8);
+    $('warn').style.display = gap < 35 ? 'block' : 'none';
+    $('progChase').style.left = clamp(chaseD / L.len, 0, 1) * 100 + '%';
+    if (gap < 30) shake = Math.max(shake, 0.12);
+    if (gap <= 0) { gameOver('Engulfed!', 'The eruption caught up with Ember. Keep your speed up and avoid crashes!'); $('warn').style.display = 'none'; return; }
+  } else $('warn').style.display = 'none';
+  // boost meter
+  if (boostT <= 0) meter = Math.min(1, meter + dt * 0.02);
+  // trail
+  if (!air && Math.random() < 0.6) emit(wx + R(-0.3, 0.3), 0.2, -pd + 1.2, 1, boostT > 0 ? 0x8af0ff : 0xffc060, 1.5, 1.5, 0.5);
+  if (pd >= L.len) { $('warn').style.display = 'none'; finishLevel(); }
+  score += Math.round(speed * dt * 2);
+  updParticles(dt);
+}
+function land() {
+  vy = 0;
+  if (airT > 0.9 && trick) { const pts = Math.round(airT * 250); score += pts; toast(`Big air +${pts}`, 0.8); sfx('trick'); }
+  trick = 0; airT = 0; sfx('land'); emit(cx(pd) + pu, 0.3, -pd, 14, 0xffb04a, 6, 3, 0.5);
+}
+function jump() { if (state !== 'play') return; if (py <= 0.05) { vy = 9.5; py = 0.06; airT = 0; sfx('jump'); } }
+function useBoost() { if (state !== 'play' || meter < 1) return; meter = 0; boostT = 2.5; sfx('boost'); toast('EMBER BOOST!', 0.8); }
+
+// ---------- camera / visuals ----------
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+function placeCamera(snap) {
+  const back = 7.5, wx = cx(pd) + pu;
+  const tp = new THREE.Vector3(cx(pd - back) + pu * 0.55, 3.8 + py * 0.45, -(pd - back));
+  const tl = new THREE.Vector3(cx(pd + 12) + pu * 0.35, 1 + py * 0.3, -(pd + 12));
+  if (snap) { camPos.copy(tp); camLook.copy(tl); } else { camPos.lerp(tp, 0.15); camLook.lerp(tl, 0.2); }
+  camera.position.copy(camPos);
+  if (shake > 0) camera.position.add(new THREE.Vector3((Math.random() - .5) * shake, (Math.random() - .5) * shake, 0));
+  camera.lookAt(camLook);
+  const fovBase = innerWidth < innerHeight ? 82 : 65; camera.fov = fovBase + (speed - LV.speed) * 0.4 + (boostT > 0 ? 6 : 0); camera.updateProjectionMatrix();
+  // player
+  player.position.set(wx, py + Math.sin(t * 6) * 0.04, -pd);
+  const dx = (cx(pd + 1) - cx(pd - 1)) / 2;
+  player.rotation.y = -Math.atan(dx + vu * 0.02);
+  rider.rotation.z = -vu * 0.025; rider.rotation.x = py > 0.05 ? -0.15 : 0;
+  rider.visible = !(inv > 0 && Math.floor(t * 16) % 2);
+  pShadow.position.set(wx, 0.07, -pd); pShadow.scale.set(0.6 / (1 + py * 0.1), 1.1 / (1 + py * 0.1), 1);
+  lavaLight.position.set(wx, 3, -pd - 4);
+  lantern.position.set(wx, 4, -pd - 6);
+  // embers ambient
+  for (let k = 0; k < EN; k++) {
+    let y = ePos[k * 3 + 1];
+    if (y > 16 || y === 0 || ePos[k * 3 + 2] > -pd + 15) { const dd = pd + R(-10, 120); ePos[k * 3] = cx(dd) + R(-25, 25); ePos[k * 3 + 1] = R(0.1, 2); ePos[k * 3 + 2] = -dd; }
+    else { ePos[k * 3 + 1] += 0.04; ePos[k * 3] += Math.sin(t + k) * 0.02; }
+  }
+  eGeo.attributes.position.needsUpdate = true;
+}
+function hud() {
+  $('hScore').textContent = (runScore + score).toLocaleString();
+  $('hGems').innerHTML = `<span style="color:#7ff0ff">◆</span> ${gems} / ${gemTotal} &nbsp; <span style="color:${meter >= 1 ? '#8af0ff' : '#aa8866'}">⚡${Math.floor(meter * 100)}%</span>`;
+  $('hearts').textContent = hearts > 3 ? '❤❤❤+' : '❤'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, 3 - hearts));
+  $('progFill').style.width = clamp(pd / LV.len, 0, 1) * 100 + '%';
+}
+
+// ---------- audio ----------
+let AC = null, master = null, rumbleG = null, rumbleF = null, musicOn = false, nextNote = 0, step16 = 0;
+function initAudio() {
+  if (AC) { if (AC.state !== 'running') AC.resume().catch(() => {}); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(AC.destination);
+    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const ch = buf.getChannelData(0); let last = 0;
+    for (let i = 0; i < ch.length; i++) { last = (last + (Math.random() * 2 - 1) * 0.06) * 0.985; ch[i] = last * 3; }
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    rumbleF = AC.createBiquadFilter(); rumbleF.type = 'lowpass'; rumbleF.frequency.value = 300;
+    rumbleG = AC.createGain(); rumbleG.gain.value = 0; src.connect(rumbleF); rumbleF.connect(rumbleG); rumbleG.connect(master); src.start();
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, type = 'sine', vol = 0.2, slide = 0, when = 0) {
+  if (!AC) return; const t0 = AC.currentTime + when;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noise(dur, vol = 0.2, freq = 800, when = 0) {
+  if (!AC) return; const t0 = AC.currentTime + when; const n = Math.floor(AC.sampleRate * dur);
+  const b = AC.createBuffer(1, n, AC.sampleRate), c = b.getChannelData(0); for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(master); s.start(t0);
+}
+function sfx(k) {
+  if (!AC) return;
+  switch (k) {
+    case 'gem': tone(1320 + Math.random() * 200, 0.12, 'triangle', 0.14); tone(1980, 0.1, 'sine', 0.08, 1, 0.04); break;
+    case 'hit': noise(0.35, 0.5, 600); tone(110, 0.3, 'sawtooth', 0.2, 0.5); break;
+    case 'jump': tone(300, 0.2, 'square', 0.08, 2.2); break;
+    case 'land': noise(0.12, 0.2, 400); break;
+    case 'boost': tone(220, 0.5, 'sawtooth', 0.12, 3); noise(0.4, 0.2, 2000); break;
+    case 'geyser': noise(0.7, 0.25, 1500); break;
+    case 'thud': noise(0.4, 0.4, 250); tone(60, 0.3, 'sine', 0.3, 0.6); break;
+    case 'scrape': noise(0.15, 0.12, 3000); break;
+    case 'trick': [660, 880, 1100].forEach((f, i) => tone(f, 0.15, 'triangle', 0.12, 1, i * 0.07)); break;
+    case 'go': [440, 660].forEach((f, i) => tone(f, 0.2, 'square', 0.1, 1, i * 0.12)); break;
+    case 'win': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'triangle', 0.16, 1, i * 0.12)); break;
+    case 'die': [300, 220, 150].forEach((f, i) => tone(f, 0.35, 'sawtooth', 0.12, 0.8, i * 0.15)); break;
+  }
+}
+const SCALE = [0, 3, 5, 7, 10, 12, 15];
+function startMusic() { musicOn = true; if (AC) nextNote = AC.currentTime + 0.1; }
+function stopMusic() { musicOn = false; }
+function musicTick() {
+  if (!AC || !musicOn || state !== 'play') return;
+  const spb = 60 / (126 + li * 3) / 4;
+  while (nextNote < AC.currentTime + 0.2) {
+    const w = nextNote - AC.currentTime, s = step16 % 16, bar = Math.floor(step16 / 16) % 4;
+    const root = [45, 45, 43, 48][bar];
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    if (s % 4 === 0) { tone(hz(root - 12), 0.22, 'sawtooth', 0.09, 1, w); noise(0.08, 0.25, 180, w); }
+    if (s % 8 === 4) noise(0.1, 0.18, 2500, w);
+    if (s % 2 === 0) tone(hz(root + 12 + SCALE[(s * 3 + bar) % SCALE.length]), 0.12, 'triangle', 0.05, 1, w);
+    nextNote += spb; step16++;
+  }
+}
+
+// ---------- input ----------
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+addEventListener('keydown', e => {
+  if (KEYMAP[e.code]) { input[KEYMAP[e.code]] = true; e.preventDefault(); }
+  if (e.code === 'Space') { e.preventDefault(); if (state === 'play') jump(); else if (state === 'intro') go(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') useBoost();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'Enter') { if (state === 'title') begin(save.unlocked - 1); else if (state === 'intro') go(); else if (state === 'done') next(); else if (state === 'over') retry(); }
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) input[KEYMAP[e.code]] = false; });
+const cv = renderer.domElement;
+const ptrs = new Map();
+function recalcPtr() { let s = 0; for (const p of ptrs.values()) if (!p.jump) s += p.x < innerWidth / 2 ? -1 : 1; ptrSteer = clamp(s, -1, 1); }
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return; e.preventDefault();
+  const j = e.clientY < innerHeight * 0.4; if (j) jump();
+  ptrs.set(e.pointerId, { x: e.clientX, jump: j }); recalcPtr();
+});
+cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (p) { p.x = e.clientX; recalcPtr(); } });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, e => { ptrs.delete(e.pointerId); recalcPtr(); });
+function holdBtn(id, on, off) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (x) {} document.body.classList.add('touch'); on(); });
+  const up = e => { el.classList.remove('on'); off && off(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+}
+holdBtn('tL', () => input.left = true, () => input.left = false);
+holdBtn('tR', () => input.right = true, () => input.right = false);
+holdBtn('tJ', jump); holdBtn('tB', useBoost);
+addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
+
+function togglePause() {
+  if (state === 'play') { state = 'paused'; show('ovPause'); if (AC) AC.suspend().catch(() => {}); }
+  else if (state === 'paused') { state = 'play'; hide('ovPause'); if (AC) AC.resume().catch(() => {}); nextNote = AC ? AC.currentTime + 0.05 : 0; }
+}
+window.__autoPause = () => { if (state === 'play') togglePause(); };
+window.__canResumeAudio = () => state !== 'paused';
+function toggleMute() { muted = !muted; LS.set('cinder-surf-muted', muted); if (master) master.gain.value = muted ? 0 : 0.55; $('bMute').textContent = muted ? '🔇' : '♪'; }
+$('bMute').textContent = muted ? '🔇' : '♪';
+$('bMute').onclick = () => { initAudio(); toggleMute(); };
+$('bPause').onclick = () => togglePause();
+$('bResume').onclick = () => togglePause();
+function toTitle() { for (const id of ['ovPause', 'ovOver', 'ovDone', 'ovWin', 'ovIntro']) hide(id); state = 'title'; stopMusic(); if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); hudShow(false); buildTitle(); show('ovTitle'); }
+$('bQuit').onclick = toTitle; $('bQuit2').onclick = toTitle; $('bWin').onclick = toTitle;
+function begin(i) { initAudio(); runScore = 0; hide('ovTitle'); startLevel(i); }
+function next() { hide('ovDone'); startLevel(li + 1); }
+function retry() { hide('ovOver'); hide('ovDone'); startLevel(li); }
+$('bStart').onclick = () => begin(Math.min(save.unlocked - 1, LEVELS.length - 1));
+$('bGo').onclick = go; $('bNext').onclick = next; $('bRetry').onclick = retry; $('bRetry2').onclick = () => { runScore -= score; retry(); };
+function buildTitle() {
+  const g = $('lvgrid'); g.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const b = document.createElement('button'); const s = save.stars[i] || 0;
+    b.innerHTML = `${i + 1}<small>${'★'.repeat(s)}${'☆'.repeat(3 - s)}</small>`; b.title = L.name; b.disabled = i >= save.unlocked;
+    b.onclick = () => begin(i); g.appendChild(b);
+  });
+  $('bStart').textContent = save.unlocked > 1 ? `Continue: Level ${save.unlocked}` : 'Start Run';
+  $('tBest').textContent = save.best ? `Best run score: ${save.best.toLocaleString()}` : '';
+}
+buildTitle();
+
+// ---------- loop ----------
+buildWorld(0); pd = 30; speed = 0; placeCamera(1);
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === 'paused') return;
+  if (state === 'title') { pd += dt * 12; if (pd > LV.len) pd = 30; pu = Math.sin(t * 0.7) * 3; }
+  update(dt);
+  shake = Math.max(0, shake - dt * 1.5);
+  placeCamera(0); hud(); musicTick();
+  if (rumbleG && AC) { rumbleG.gain.value = state === 'play' ? 0.12 + speed * 0.004 : 0.04; rumbleF.frequency.value = 200 + speed * 14; }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+
+// debug hook
+window.__cinder = {
+  get state() { return state; }, get level() { return li + 1; }, get d() { return Math.round(pd); }, get speed() { return +speed.toFixed(1); },
+  get hearts() { return hearts; }, get gems() { return gems; }, get gemTotal() { return gemTotal; }, get score() { return runScore + score; }, get obstacles() { return obs.length; },
+  goto(n) { for (const id of ['ovTitle', 'ovPause', 'ovOver', 'ovDone', 'ovWin']) hide(id); initAudio(); startLevel(clamp(n - 1, 0, LEVELS.length - 1)); go(); },
+  tp(d) { pd = d; chaseD = Math.min(chaseD, d - 60); placeCamera(1); }, god() { hearts = 999; }, win() { pd = LV.len + 1; },
+};
+</script>
+</body>
+</html>
