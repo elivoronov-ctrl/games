@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Quillroll</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2e5a3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Quillroll: a young hedgehog apothecary curls into a spiky ball and flicks herself across mushroom forests to find the Waking Spores. A story physics puzzle.">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#1e3a2a;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  font-family:Georgia,"Palatino Linotype",serif;color:#3a2a1a}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important}
+button{touch-action:manipulation;font-family:inherit}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:rgba(10,30,20,.5);z-index:20}
+.hidden{display:none!important}
+.card{background:linear-gradient(170deg,#fbf3dc,#ecdcb4);border:3px solid #8a5a2a;border-radius:18px;padding:16px 20px;max-width:560px;width:100%;box-sizing:border-box;box-shadow:0 10px 0 rgba(30,20,0,.3);text-align:center}
+h1{margin:0;font-size:clamp(36px,8.5vw,60px);color:#7a3a1a;letter-spacing:2px;text-shadow:0 3px 0 #fff4d0,0 6px 0 rgba(60,30,0,.25)}
+h2{margin:0 0 8px;color:#7a3a1a;font-size:clamp(22px,4.6vw,30px)}
+p{margin:6px 0;line-height:1.4}
+.sub{color:#7a6040;font-style:italic}
+.btn{background:linear-gradient(#c8803a,#9a5020);color:#fff;border:0;border-radius:14px;padding:12px 22px;font-size:18px;font-weight:bold;margin:7px 5px;cursor:pointer;box-shadow:0 4px 0 #5a2a0a;min-height:48px}
+.btn:active{transform:translateY(2px)}
+.btn.alt{background:linear-gradient(#6aa86a,#3a7a4a);box-shadow:0 4px 0 #1a4a2a}
+table.keys{margin:6px auto;border-collapse:collapse;font-size:14px}
+table.keys td{padding:2px 7px;text-align:left}
+table.keys td:first-child{font-weight:bold;color:#7a3a1a;text-align:right;white-space:nowrap}
+#topBtns{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:25;display:flex;gap:8px}
+#topBtns button{min-width:46px;min-height:46px;border-radius:12px;border:2px solid #f4e4c0;background:rgba(40,25,10,.5);color:#fff;font-size:20px;cursor:pointer}
+#touch{display:none;position:fixed;inset:0;z-index:6;pointer-events:none}
+body.touch #touch{display:block}
+@media (pointer:coarse){#touch{display:block}}
+.tb{position:absolute;pointer-events:auto;border-radius:50%;border:3px solid rgba(255,245,220,.85);background:rgba(90,50,20,.42);color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center;touch-action:none;font-size:22px;width:52px;height:52px;font-family:sans-serif}
+#tA1{right:calc(196px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+#tA2{right:calc(136px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+#tP1{right:calc(196px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom))}
+#tP2{right:calc(136px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom))}
+#tGo{right:calc(18px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:100px;height:100px;font-size:18px;background:rgba(200,110,40,.5)}
+.tb.on{filter:brightness(1.5)}
+@media (max-height:500px){.tb{width:44px;height:44px;font-size:18px}#tA1,#tP1{right:calc(166px + env(safe-area-inset-right))}#tA2,#tP2{right:calc(116px + env(safe-area-inset-right))}#tP1,#tP2{bottom:calc(74px + env(safe-area-inset-bottom))}#tGo{width:80px;height:80px;font-size:15px}}
+#toast{white-space:pre-line;position:fixed;left:50%;top:max(20%,calc(96px + env(safe-area-inset-top)));transform:translate(-50%,0);font-size:clamp(18px,min(4.8vw,5.6vh),34px);font-weight:bold;color:#fff4d0;text-shadow:0 3px 0 #5a2a0a,0 0 12px rgba(0,0,0,.5);text-align:center;pointer-events:none;z-index:15;opacity:0;transition:opacity .3s;width:90%}
+</style>
+<script>
+/* iOS / touch hardening: audio unlock+resume, no zoom/scroll, safe-area insets, rotation resize */
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="topBtns"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<div id="touch"><div class="tb" id="tP1">−</div><div class="tb" id="tP2">+</div><div class="tb" id="tA1">↺</div><div class="tb" id="tA2">↻</div><div class="tb" id="tGo">FLICK</div></div>
+<div id="toast"></div>
+
+<div class="overlay" id="ovTitle"><div class="card">
+  <h1>QUILLROLL</h1>
+  <p class="sub">A hedgehog apothecary, a sleeping grandmother, and a forest full of springy mushrooms.</p>
+  <p>Hazel curls into a spiky ball and <b>flicks</b> herself across the forest. Reach the round <b>burrow door</b> in as few flicks as you can, collect the three glowing <b>spores</b>, and steer clear of thorns and deep pits. Mushroom caps bounce, moss sticks, water carries you.</p>
+  <table class="keys">
+    <tr><td>Drag back &amp; release</td><td>aim and flick (mouse or touch)</td></tr>
+    <tr><td>← → · ↑ ↓</td><td>aim angle · power</td></tr>
+    <tr><td>Space / Enter</td><td>flick</td></tr>
+    <tr><td>R</td><td>restart stage</td></tr>
+    <tr><td>P / Esc · M</td><td>pause · mute</td></tr>
+  </table>
+  <button class="btn" id="bStart">Begin the story</button><button class="btn alt hidden" id="bCont">Continue</button>
+  <p class="sub" id="bestTxt"></p>
+</div></div>
+<div class="overlay hidden" id="ovPause"><div class="card"><h2>Paused</h2><p>Hazel uncurls for a cup of nettle tea.</p><button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart stage</button><button class="btn alt" id="bQuit">Title</button></div></div>
+<div class="overlay hidden" id="ovEnd"><div class="card"><h2 id="eTitle"></h2><p id="eText"></p><button class="btn" id="bNext">Continue</button><button class="btn alt" id="bAgain">Retry stage</button></div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let SW = 0, SH = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); SW = innerWidth; SH = innerHeight; cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR); }
+addEventListener('resize', resize); resize();
+
+/* ---------------- audio ---------------- */
+let AC = null, master = null, muted = store.get('quill_mute', false);
+function initAudio() { if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination); } catch (e) { AC = null; } }
+function tone(f, d, type = 'sine', v = 0.2, slide = 0, delay = 0) {
+  if (!AC || muted) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05);
+}
+function noise(d, v = 0.2, fq = 1000) { if (!AC || muted) return; const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = fq; g.gain.value = v; s.connect(f); f.connect(g); g.connect(master); s.start(); }
+const SFX = {
+  flick(p) { noise(0.12, 0.2, 2000); tone(200 + p * 300, 0.15, 'triangle', 0.15, 200); },
+  thud(v) { tone(90, 0.1, 'sine', Math.min(0.25, v / 3000)); },
+  boing() { tone(220, 0.25, 'sine', 0.22, 500); tone(330, 0.2, 'triangle', 0.08, 400); },
+  splash() { noise(0.4, 0.25, 1600); },
+  spore(i) { [784, 988, 1175].forEach((f, k) => tone(f * (1 + i * 0.12), 0.18, 'triangle', 0.13, 0, k * 0.06)); },
+  ouch() { tone(400, 0.2, 'sawtooth', 0.14, -250); noise(0.15, 0.2, 3000); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.15, 0, i * 0.1)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'triangle', 0.15, 0, i * 0.18)); },
+  page() { tone(600, 0.06, 'sine', 0.08); }
+};
+const SCALES = [[0, 2, 4, 7, 9], [0, 3, 5, 7, 10]];
+let musT = 0, musI = 0;
+function music(dt) { if (!AC || muted || (state !== 'aim' && state !== 'roll')) return; musT -= dt; if (musT > 0) return; musT = 0.42; const sc = SCALES[chapterOf(stageIdx) >= 4 ? 1 : 0]; const n = sc[(musI * 3 + (musI >> 2)) % 5] + (musI % 8 < 4 ? 12 : 0); tone(262 * Math.pow(2, n / 12), 0.5, 'sine', 0.035); if (musI % 4 === 0) tone(131 * Math.pow(2, sc[musI % 3] / 12), 1.4, 'triangle', 0.035); musI++; }
+function setMute(m) { muted = m; store.set('quill_mute', m); if (master) master.gain.value = m ? 0 : 0.5; $('bMute').textContent = m ? '✕' : '♪'; }
+setMute(muted);
+
+/* ---------------- stages ---------------- */
+// helpers build data
+const R = (x, y, w, h, m = 'ground') => ({ k: 'rect', x, y, w, h, m });
+const P = (pts, m = 'ground') => ({ k: 'poly', pts, m });
+const MU = (x, y, r) => ({ x, y, r });
+const TH = (x, y, w, h) => ({ x, y, w, h });
+const WA = (x, y, w, h, cx = 0, cy = 0) => ({ x, y, w, h, cx, cy });
+const WI = (x, y, w, h, fx, fy) => ({ x, y, w, h, fx, fy });
+const CHAPTERS = [
+  { name: 'Bramblewick Hollow', sky: ['#bfe6f2', '#f4f0d4'], hill: '#7ab86a', ground: '#6a4a2a', grass: '#5aa04a' },
+  { name: 'Toadstool Terraces', sky: ['#f6d8e8', '#fff4dc'], hill: '#8ac07a', ground: '#7a5030', grass: '#6ab05a' },
+  { name: 'Mossy Falls', sky: ['#b0dcd8', '#e8f4e0'], hill: '#5a9a6a', ground: '#4a4a3a', grass: '#4a9a4a' },
+  { name: 'Thornwood', sky: ['#d8c0a0', '#f0e4c8'], hill: '#6a7a4a', ground: '#4a3020', grass: '#5a7a3a' },
+  { name: 'Glowcap Caverns', sky: ['#1a1a3a', '#2a2a4a'], hill: '#2a3a4a', ground: '#2a2430', grass: '#3a5a6a', dark: 1 },
+  { name: 'The Dreaming Oak', sky: ['#4a3a7a', '#e8a8a0'], hill: '#5a4a6a', ground: '#5a3a2a', grass: '#7a8a4a' }
+];
+const STAGES = [
+  { ch: 0, name: 'First Roll', w: 1600, h: 900, par: 2, start: [150, 770], goal: [1420, 760],
+    solids: [R(0, 800, 1600, 100), P([[480, 800], [700, 690], [920, 800]])], mush: [], thorns: [], water: [], wind: [], spores: [[700, 600], [1000, 720], [1250, 520]] },
+  { ch: 0, name: 'The Log Step', w: 1700, h: 900, par: 2, start: [120, 770], goal: [1520, 560],
+    solids: [R(0, 800, 720, 100), R(950, 600, 750, 300), R(1080, 560, 60, 40, 'wood')], mush: [], thorns: [], water: [], wind: [], spores: [[830, 520], [1250, 440], [560, 700]] },
+  { ch: 1, name: 'Spring Caps', w: 1700, h: 950, par: 2, start: [130, 820], goal: [1500, 810],
+    solids: [R(0, 850, 1700, 100), R(760, 430, 90, 420, 'wood')], mush: [MU(560, 850, 70), MU(1150, 850, 60)], thorns: [], water: [], wind: [], spores: [[800, 330], [560, 640], [1300, 700]] },
+  { ch: 1, name: 'Cap Ladder', w: 1700, h: 1000, par: 3, start: [130, 870], goal: [1480, 280],
+    solids: [R(0, 900, 1700, 100), R(1250, 320, 450, 40, 'wood'), R(1650, 0, 50, 900)], mush: [MU(420, 900, 60), MU(760, 690, 55), MU(1040, 520, 50)], thorns: [TH(1150, 870, 400, 30)], water: [], wind: [], spores: [[760, 520], [1040, 340], [420, 700]],
+    extra: [R(700, 690, 120, 30, 'wood'), R(985, 520, 110, 30, 'wood')] },
+  { ch: 2, name: 'Pond Hop', w: 1800, h: 950, par: 2, start: [130, 670], goal: [1600, 660],
+    solids: [R(0, 700, 520, 250), R(520, 900, 700, 50), R(1220, 700, 580, 250, 'moss')], mush: [], thorns: [], water: [WA(520, 730, 700, 170, 60, 0)], wind: [], spores: [[870, 560], [870, 820], [1400, 600]] },
+  { ch: 2, name: 'The Falls', w: 1700, h: 1300, par: 3, start: [130, 270], goal: [1500, 1160],
+    solids: [R(0, 300, 520, 60), R(0, 1200, 1700, 100), R(900, 700, 800, 60, 'moss'), R(1180, 960, 60, 240, 'moss'), R(0, 360, 60, 840)], mush: [MU(700, 1200, 60)], thorns: [], water: [WA(560, 0, 200, 1200, 0, 160), WA(60, 1080, 1120, 120, 120, 0)], wind: [], spores: [[660, 500], [1300, 640], [1000, 1120]] },
+  { ch: 3, name: 'Bramble Path', w: 1900, h: 950, par: 3, start: [120, 770], goal: [1760, 760],
+    solids: [R(0, 800, 260, 150), R(260, 850, 1400, 100), R(560, 760, 160, 90), R(1000, 720, 180, 130), R(1660, 800, 240, 150)], mush: [], thorns: [TH(260, 820, 300, 30), TH(720, 820, 280, 30), TH(1180, 820, 480, 30)], water: [], wind: [], spores: [[640, 620], [1090, 560], [1420, 640]],
+    extra: [], mush2: [MU(1420, 850, 50)] },
+  { ch: 3, name: 'Swinging Brambles', w: 1900, h: 1000, par: 3, start: [120, 820], goal: [1760, 500],
+    solids: [R(0, 850, 500, 150), R(700, 700, 300, 40, 'wood'), R(1200, 560, 260, 40, 'wood'), R(1600, 540, 300, 460)], mush: [], thorns: [TH(500, 960, 1100, 40)], water: [], wind: [], spores: [[850, 560], [1330, 400], [1000, 400]],
+    movers: [{ k: 'thornball', x: 850, y: 520, r: 34, ax: 0, ay: 120, per: 3 }, { k: 'thornball', x: 1330, y: 380, r: 34, ax: 140, ay: 0, per: 3.6 }] },
+  { ch: 4, name: 'Lantern Spores', w: 1800, h: 1000, par: 3, start: [130, 820], goal: [1640, 420], ceiling: 1,
+    solids: [R(0, 850, 1800, 150), R(0, 0, 1800, 120), R(600, 120, 80, 420), R(1400, 460, 400, 40), R(1100, 650, 300, 40, 'moss')], mush: [MU(450, 850, 55), MU(1000, 850, 55)], thorns: [TH(1150, 820, 250, 30)], water: [], wind: [], spores: [[640, 700], [1250, 560], [1550, 300]] },
+  { ch: 4, name: 'Deep Hollow', w: 1800, h: 1400, par: 4, start: [130, 220], goal: [1650, 1250], ceiling: 1,
+    solids: [R(0, 0, 1800, 100), R(0, 250, 600, 60), R(0, 1300, 1800, 100), R(800, 520, 1000, 60), R(0, 800, 1100, 60), R(1300, 1050, 500, 50, 'moss'), R(0, 310, 50, 990), R(1750, 100, 50, 1200)], mush: [MU(1300, 800, 45)], thorns: [TH(800, 490, 260, 30), TH(400, 770, 300, 30), TH(1100, 1270, 200, 30)], water: [WA(50, 1150, 1050, 150, 100, 0)], wind: [], spores: [[1400, 440], [600, 720], [1550, 980]] },
+  { ch: 5, name: 'Updraft', w: 1800, h: 1200, par: 3, start: [130, 1070], goal: [1600, 300],
+    solids: [R(0, 1100, 1800, 100), R(1400, 340, 400, 40, 'wood'), R(800, 700, 260, 40, 'wood')], mush: [], thorns: [TH(1100, 1070, 700, 30)], water: [], wind: [WI(450, 200, 220, 900, 0, -1500), WI(1150, 200, 200, 860, 0, -1300)], spores: [[560, 420], [930, 600], [1250, 300]],
+    movers: [] },
+  { ch: 5, name: "The Moth Queen's Bough", w: 2000, h: 1300, par: 4, start: [130, 1170], goal: [1820, 250], queen: 1,
+    solids: [R(0, 1200, 2000, 100), R(1650, 290, 350, 40, 'wood')], mush: [MU(700, 1200, 60)], thorns: [TH(900, 1170, 1100, 30)], water: [], wind: [WI(1300, 300, 200, 850, 0, -1400)], spores: [[700, 800], [1100, 650], [1550, 260]],
+    movers: [{ k: 'plat', x: 950, y: 820, w: 220, h: 30, ax: 180, ay: 0, per: 4 }, { k: 'plat', x: 1450, y: 560, w: 180, h: 30, ax: 0, ay: 140, per: 3.5 }] }
+];
+const STORY = [
+  { title: 'Chapter 1 · Bramblewick Hollow', who: 'hazel', lines: [
+    ['narr', 'A strange, sweet fog drifted through Bramblewick Hollow, and one by one the woodland folk fell into the Long Sleep.'],
+    ['hazel', 'Grandmother Thistle? Grandmother! ...She just smiles in her sleep. Her tea has gone cold.'],
+    ['hazel', 'Her recipe book says only Waking Spores from the Dreaming Oak can break the Long Sleep. That\'s past the whole forest!'],
+    ['hazel', 'Well. My legs are short, but I can roll. Curl up, aim, and flick!']] },
+  { title: 'Chapter 2 · Toadstool Terraces', who: 'puddock', lines: [
+    ['puddock', 'Harrumph! A hedgehog, awake? Professor Puddock, mycologist, at your service.'],
+    ['puddock', 'These toadstool caps are wonderfully springy. Land on one and it will launch you sky-high.'],
+    ['hazel', 'Springy mushrooms. Perfect for someone who travels as a ball!']] },
+  { title: 'Chapter 3 · Mossy Falls', who: 'willow', lines: [
+    ['willow', 'Slowly now, little roller. I am Old Willowmoss. I have watched this waterfall for two hundred years.'],
+    ['willow', 'Water will carry you where it wishes. Moss will hold you still, like a good friend.'],
+    ['hazel', 'Mossy landings, then. And maybe don\'t fall in the pond.']] },
+  { title: 'Chapter 4 · Thornwood', who: 'bramble', lines: [
+    ['bramble', 'Halt! Bramble the badger, Thornwood warden. These thorns have been restless ever since the moths stopped singing.'],
+    ['bramble', 'Brambles swing in the breeze. Time your roll, or you\'ll come out looking like a pincushion.'],
+    ['hazel', 'I\'m already a pincushion. But point taken!']] },
+  { title: 'Chapter 5 · Glowcap Caverns', who: 'glimmer', lines: [
+    ['narr', 'The path to the Dreaming Oak dips beneath the roots, where no sunlight reaches.'],
+    ['glimmer', 'Ooh, a visitor! I\'m Glimmer. Glowcaps and spores light the way. Stay close to the shine.'],
+    ['glimmer', 'Someone came through here carrying ALL the Waking Spores. Someone with big, soft, dusty wings...']] },
+  { title: 'Chapter 6 · The Dreaming Oak', who: 'queen', lines: [
+    ['queen', 'Who rolls into my bough uninvited? I am Velvetine, Queen of the Night Moths.'],
+    ['hazel', 'Please, Your Majesty. My grandmother is sleeping and won\'t wake. Are you keeping the Waking Spores?'],
+    ['queen', 'When the forest sleeps, nobody shoos my moths from the lanterns. Asleep, everyone is... gentle. Is that so wrong?'],
+    ['hazel', 'Then let me show you how gentle we can be awake. Climb with me to the top of the Oak!']] },
+  { title: 'Epilogue · Morning in Bramblewick', who: 'thistle', lines: [
+    ['queen', 'You rolled all this way, through thorns and darkness, for one old hedgehog. Take the spores. All of them.'],
+    ['narr', 'Hazel brewed the Waking Spores into a steaming pot of tea, and the fog lifted from the Hollow.'],
+    ['thistle', 'Hazel, dear... did I nod off? You smell of moss and mushrooms. And who is our lovely winged guest?'],
+    ['hazel', 'That\'s Velvetine. From now on, the lanterns of Bramblewick stay lit for her moths. Every single night.'],
+    ['narr', 'THE END. Thank you for playing Quillroll!']] }
+];
+const CHAR = { narr: { n: '', c: '#7a6040' }, hazel: { n: 'Hazel', c: '#a0603a' }, puddock: { n: 'Prof. Puddock', c: '#6a9a3a' }, willow: { n: 'Old Willowmoss', c: '#4a7a5a' }, bramble: { n: 'Bramble', c: '#555' }, glimmer: { n: 'Glimmer', c: '#c0a020' }, queen: { n: 'Queen Velvetine', c: '#7a5aa0' }, thistle: { n: 'Grandmother Thistle', c: '#8a7a6a' } };
+const chapterOf = i => STAGES[Math.min(i, STAGES.length - 1)].ch;
+
+/* ---------------- state ---------------- */
+let state = 'title', stageIdx = 0, S = null, segs = [], ball = null, shots = 0, hearts = 3, got = [], score = 0, runScore = 0, gt = 0, shake = 0;
+let aim = { a: -0.8, p: 0.55 }, restT = 0, rollT = 0, lastSafe = null, parts = [], camX = 0, camY = 0, Zm = 1, storyIdx = 0, storyLine = 0, afterStory = null, typeT = 0;
+let save = store.get('quill_save', { stage: 0, best: 0, stars: [] }); if (!save.stars) save.stars = [];
+const BR = 20, GRAV = 900, MAXV = 1350;
+const MAT = { ground: { e: 0.38, f: 0.6 }, wood: { e: 0.45, f: 0.7 }, moss: { e: 0.02, f: 0.05 }, mush: { e: 1.15, f: 0.95 } };
+function rectSegs(x, y, w, h, m, mv) { const p = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; return polySegs(p, m, mv); }
+function polySegs(p, m, mv) { const out = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; out.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], m, mv }); } return out; }
+function loadStage(i) {
+  stageIdx = i; S = JSON.parse(JSON.stringify(STAGES[i])); segs = [];
+  for (const s of S.solids.concat(S.extra || [])) segs.push(...(s.k === 'rect' ? rectSegs(s.x, s.y, s.w, s.h, s.m) : polySegs(s.pts, s.m)));
+  segs.push({ ax: 0, ay: -2000, bx: 0, by: S.h + 400, m: 'wood' }, { ax: S.w, ay: S.h + 400, bx: S.w, by: -2000, m: 'wood' });
+  S.mush = (S.mush || []).concat(S.mush2 || []);
+  S.movers = S.movers || [];
+  for (const m of S.movers) { m.bx = m.x; m.by = m.y; if (m.k === 'plat') { m.segs = rectSegs(m.x, m.y, m.w, m.h, 'wood', m); segs.push(...m.segs); } }
+  ball = { x: S.start[0], y: S.start[1], vx: 0, vy: 0, rot: 0, contact: 0 }; lastSafe = { x: ball.x, y: ball.y };
+  shots = 0; hearts = 3; got = [false, false, false]; restT = 0; rollT = 0; parts = []; aim = { a: -0.8, p: 0.55 };
+  camX = ball.x; camY = ball.y; state = 'aim'; hideAll();
+  toast(`${stageIdx + 1}. ${S.name}\nPar ${S.par} flicks`, 2200);
+}
+function startStory(ci, then) { storyIdx = ci; storyLine = 0; typeT = 0; afterStory = then; state = 'story'; hideAll(); }
+
+/* ---------------- input ---------------- */
+const keys = {}; let drag = null, tapPending = false;
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') setMute(!muted);
+  if (state === 'story' && (e.code === 'Space' || e.code === 'Enter')) { advanceStory(); e.preventDefault(); return; }
+  if (state === 'aim' && (e.code === 'Space' || e.code === 'Enter') && !e.repeat) shoot(aim.a, aim.p);
+  if (e.code === 'KeyR' && (state === 'aim' || state === 'roll')) loadStage(stageIdx);
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; drag = null; });
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') document.body.classList.add('touch');
+  initAudio();
+  if (state === 'story') { advanceStory(); return; }
+  if (state === 'aim') drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+});
+cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; const v = dragVec(); if (v) { aim.a = v.a; aim.p = v.p; } } });
+const endDrag = e => { if (drag && e.pointerId === drag.id) { const v = dragVec(); drag = null; if (v && v.p > 0.08 && state === 'aim') shoot(v.a, v.p); } };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', () => drag = null);
+addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
+function dragVec() { if (!drag) return null; const dx = drag.x0 - drag.x, dy = drag.y0 - drag.y, m = Math.hypot(dx, dy); if (m < 8) return null; return { a: Math.atan2(dy, dx), p: clamp(m / (Math.min(SW, SH) * 0.4), 0, 1) }; }
+const held = {};
+function holdBtn(id, fn) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); b.classList.add('on'); held[id] = true; fn && fn(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => { b.classList.remove('on'); held[id] = false; })); }
+holdBtn('tA1'); holdBtn('tA2'); holdBtn('tP1'); holdBtn('tP2'); holdBtn('tGo', () => { if (state === 'story') advanceStory(); else if (state === 'aim') shoot(aim.a, aim.p); });
+
+/* ---------------- UI ---------------- */
+function hideAll() { ['ovTitle', 'ovPause', 'ovEnd'].forEach(id => $(id).classList.add('hidden')); }
+let toastT = 0; function toast(s, ms = 1600) { const t = $('toast'); t.textContent = s; t.style.opacity = s ? 1 : 0; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, ms); }
+function showTitle() { state = 'title'; hideAll(); $('ovTitle').classList.remove('hidden'); $('bCont').classList.toggle('hidden', !save.stage); $('bCont').textContent = `Continue (stage ${save.stage + 1})`; const st = save.stars.reduce((a, b) => a + (b || 0), 0); $('bestTxt').textContent = save.best ? `Best story score: ${save.best} · Stars ${st}/36` : ''; }
+$('bStart').onclick = () => { initAudio(); runScore = 0; startStory(0, () => loadStage(0)); };
+$('bCont').onclick = () => { initAudio(); runScore = 0; const s = Math.min(save.stage, STAGES.length - 1); if (s % 2 === 0) startStory(STAGES[s].ch, () => loadStage(s)); else loadStage(s); };
+function togglePause() { if (state === 'aim' || state === 'roll') { state = 'paused:' + state; $('ovPause').classList.remove('hidden'); } else if (state.startsWith('paused:')) { state = state.slice(7); $('ovPause').classList.add('hidden'); } }
+$('bPause').onclick = () => { initAudio(); togglePause(); }; $('bMute').onclick = () => { initAudio(); setMute(!muted); };
+$('bResume').onclick = togglePause; $('bRestart').onclick = () => loadStage(stageIdx); $('bQuit').onclick = showTitle;
+$('bAgain').onclick = () => loadStage(stageIdx);
+let nextAction = null; $('bNext').onclick = () => nextAction && nextAction();
+function advanceStory() {
+  const L = STORY[storyIdx].lines[storyLine]; const full = L[1].length;
+  if (typeT * 40 < full) { typeT = full / 40 + 1; return; }
+  SFX.page(); storyLine++; typeT = 0;
+  if (storyLine >= STORY[storyIdx].lines.length) { const f = afterStory; afterStory = null; if (f) f(); }
+}
+function stageWin() {
+  state = 'end'; SFX.win();
+  const stars = shots <= S.par ? 3 : shots <= S.par + 2 ? 2 : 1, sp = got.filter(Boolean).length;
+  const pts = sp * 100 + stars * 150 + hearts * 50; runScore += pts;
+  save.stars[stageIdx] = Math.max(save.stars[stageIdx] || 0, stars); save.stage = Math.max(save.stage, Math.min(stageIdx + 1, STAGES.length - 1));
+  if (runScore > (save.best || 0)) save.best = runScore; store.set('quill_save', save);
+  for (let k = 0; k < 40; k++) parts.push({ x: S.goal[0], y: S.goal[1], vx: rnd(-300, 300), vy: rnd(-500, -100), t: rnd(0.8, 1.5), c: ['#ffe07a', '#ff9ad0', '#9ae0ff'][k % 3], g: 1 });
+  $('eTitle').textContent = ['', '★ Burrow reached', '★★ Nicely rolled!', '★★★ Perfect flicks!'][stars];
+  $('eText').innerHTML = `${S.name}<br>${shots} flick${shots > 1 ? 's' : ''} (par ${S.par}) · spores ${sp}/3 · hearts ${hearts}<br>+${pts} points · Story score <b>${runScore}</b> · Best ${save.best}`;
+  $('bAgain').classList.remove('hidden');
+  const last = stageIdx === STAGES.length - 1, nextCh = !last && STAGES[stageIdx + 1].ch !== S.ch;
+  $('bNext').textContent = last ? 'Epilogue' : nextCh ? 'Next chapter' : 'Next stage';
+  nextAction = () => { if (last) startStory(6, () => { showTitle(); }); else if (nextCh) { const n = stageIdx + 1; startStory(STAGES[n].ch, () => loadStage(n)); } else loadStage(stageIdx + 1); };
+  setTimeout(() => { if (state === 'end') $('ovEnd').classList.remove('hidden'); }, 700);
+}
+function loseHeart(msg) {
+  hearts--; SFX.ouch(); shake = 0.4;
+  for (let k = 0; k < 16; k++) parts.push({ x: ball.x, y: ball.y, vx: rnd(-200, 200), vy: rnd(-300, 0), t: rnd(0.4, 0.8), c: '#a0603a', g: 1 });
+  if (hearts <= 0) { state = 'end'; SFX.lose(); $('eTitle').textContent = 'Hazel needs a rest'; $('eText').innerHTML = `${msg}<br>Out of hearts on ${S.name}. Try a different line!`; $('bNext').textContent = 'Try again'; nextAction = () => loadStage(stageIdx); $('bAgain').classList.add('hidden'); $('ovEnd').classList.remove('hidden'); return; }
+  toast(msg + `\n♥ ${hearts} left`, 1300);
+  ball.x = lastSafe.x; ball.y = lastSafe.y; ball.vx = ball.vy = 0; state = 'aim'; restT = 0;
+}
+
+/* ---------------- physics ---------------- */
+function shoot(a, p) {
+  if (state !== 'aim') return; const v = 250 + p * (MAXV - 250);
+  lastSafe = { x: ball.x, y: ball.y };
+  ball.vx = Math.cos(a) * v; ball.vy = Math.sin(a) * v; shots++; state = 'roll'; restT = 0; rollT = 0; SFX.flick(p);
+  for (let k = 0; k < 8; k++) parts.push({ x: ball.x, y: ball.y + BR, vx: rnd(-80, 80), vy: rnd(-120, -20), t: 0.5, c: '#d8c8a0', g: 1 });
+}
+function inRect(x, y, r) { return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h; }
+function fieldsAt(x, y) { let ax = 0, ay = GRAV, drag = 0, water = false; for (const w of S.water) if (inRect(x, y, w)) { water = true; ay = -150; ax += w.cx * 3; ay += w.cy * 3; drag = 2.2; } for (const w of S.wind) if (inRect(x, y, w)) { ax += w.fx; ay += w.fy; } return { ax, ay, drag, water }; }
+let wasWater = false;
+function step(dt) {
+  const B = ball;
+  // movers
+  for (const m of S.movers) {
+    const ox = m.x, oy = m.y; m.x = m.bx + Math.sin(gt * Math.PI * 2 / m.per) * m.ax; m.y = m.by + Math.sin(gt * Math.PI * 2 / m.per) * m.ay;
+    if (m.k === 'plat') { const dx = m.x - ox, dy = m.y - oy; for (const s of m.segs) { s.ax += dx; s.bx += dx; s.ay += dy; s.by += dy; } m.dx = dx; m.dy = dy; }
+  }
+  if (state !== 'roll') { // resting ball rides platforms
+    for (const m of S.movers) if (m.k === 'plat' && B.x > m.x - 4 && B.x < m.x + m.w + 4 && Math.abs(B.y + BR - m.y) < 6) { B.x += m.dx; B.y += m.dy; }
+    return;
+  }
+  rollT += dt;
+  const F = fieldsAt(B.x, B.y);
+  if (F.water && !wasWater && Math.hypot(B.vx, B.vy) > 200) { SFX.splash(); for (let k = 0; k < 12; k++) parts.push({ x: B.x, y: B.y, vx: rnd(-150, 150), vy: rnd(-300, -80), t: 0.6, c: '#9ad8ff', g: 1 }); }
+  wasWater = F.water;
+  B.vx += F.ax * dt; B.vy += F.ay * dt; if (F.drag) { B.vx *= Math.exp(-F.drag * dt); B.vy *= Math.exp(-F.drag * dt); }
+  const sp = Math.hypot(B.vx, B.vy); if (sp > 1800) { B.vx *= 1800 / sp; B.vy *= 1800 / sp; }
+  B.x += B.vx * dt; B.y += B.vy * dt;
+  B.contact = 0; let restOk = false;
+  for (const s of segs) {
+    const ex = s.bx - s.ax, ey = s.by - s.ay, l2 = ex * ex + ey * ey; let t = ((B.x - s.ax) * ex + (B.y - s.ay) * ey) / l2; t = clamp(t, 0, 1);
+    const cx = s.ax + ex * t, cy = s.ay + ey * t, dx = B.x - cx, dy = B.y - cy, d = Math.hypot(dx, dy);
+    if (d < BR && d > 0.0001) {
+      const nx = dx / d, ny = dy / d; B.x += nx * (BR - d); B.y += ny * (BR - d);
+      let rvx = B.vx, rvy = B.vy; if (s.mv && s.mv.dx !== undefined) { rvx -= s.mv.dx / dt; rvy -= s.mv.dy / dt; }
+      const vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        const M = MAT[s.m] || MAT.ground; const tx = -ny, ty = nx, vt = rvx * tx + rvy * ty;
+        const e = Math.abs(vn) < 60 ? 0 : M.e;
+        const nvn = -vn * e, nvt = vt * (1 - (1 - M.f) * Math.min(1, dt * 8)) * (s.m === 'moss' ? 0.2 : 1);
+        B.vx = nx * nvn + tx * nvt; B.vy = ny * nvn + ty * nvt;
+        if (s.mv && s.mv.dx !== undefined) { B.vx += s.mv.dx / dt; B.vy += s.mv.dy / dt; }
+        if (Math.abs(vn) > 150) SFX.thud(Math.abs(vn));
+      }
+      B.contact++; if (ny < -0.5) restOk = true;
+      // rolling resistance
+      B.vx *= Math.exp(-(s.m === 'moss' ? 6 : 0.9) * dt);
+    }
+  }
+  for (const m of S.mush) {
+    const dx = B.x - m.x, dy = B.y - m.y, d = Math.hypot(dx, dy);
+    if (d < BR + m.r && dy < 10) { const nx = dx / d, ny = dy / d; B.x = m.x + nx * (BR + m.r); B.y = m.y + ny * (BR + m.r); const vn = B.vx * nx + B.vy * ny; if (vn < 0) { const tx = -ny, ty = nx, vt = B.vx * tx + B.vy * ty; const out = Math.max(-vn * 1.1, 650); B.vx = nx * out + tx * vt; B.vy = ny * out + ty * vt; SFX.boing(); m.sq = 0.25; } }
+  }
+  B.rot += B.vx * dt / BR;
+  // hazards
+  for (const t of S.thorns) if (B.x > t.x - BR * 0.6 && B.x < t.x + t.w + BR * 0.6 && B.y > t.y - BR * 0.7 && B.y < t.y + t.h + BR) { loseHeart('Ouch! Thorns!'); return; }
+  for (const m of S.movers) if (m.k === 'thornball' && Math.hypot(B.x - m.x, B.y - m.y) < BR + m.r - 4) { loseHeart('Ouch! A swinging bramble!'); return; }
+  if (B.y > S.h + 150) { loseHeart('Down the pit!'); return; }
+  // pickups
+  S.spores.forEach((s, i) => { if (!got[i] && Math.hypot(B.x - s[0], B.y - s[1]) < BR + 22) { got[i] = true; SFX.spore(got.filter(Boolean).length); for (let k = 0; k < 14; k++) parts.push({ x: s[0], y: s[1], vx: rnd(-160, 160), vy: rnd(-160, 160), t: 0.7, c: '#ffe07a', g: 0 }); } });
+  if (Math.hypot(B.x - S.goal[0], B.y - S.goal[1]) < BR + 36) { B.vx = B.vy = 0; stageWin(); return; }
+  // rest detection
+  if (Math.hypot(B.vx, B.vy) < 28 && (restOk || F.water)) restT += dt; else restT = 0;
+  if (restT > 0.35 || rollT > 14) { B.vx = B.vy = 0; state = 'aim'; restT = 0; }
+}
+
+/* ---------------- drawing ---------------- */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawHedgehog(x, y, rot, curled, face, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  if (curled) {
+    ctx.rotate(rot);
+    ctx.fillStyle = '#5a3a22'; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.17) * 16, Math.sin(a - 0.17) * 16); ctx.lineTo(Math.cos(a) * 27, Math.sin(a) * 27); ctx.lineTo(Math.cos(a + 0.17) * 16, Math.sin(a + 0.17) * 16); ctx.fill(); }
+    const g = ctx.createRadialGradient(-5, -5, 2, 0, 0, 20); g.addColorStop(0, '#c08a5a'); g.addColorStop(1, '#7a4a2a'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f0d0a8'; ctx.beginPath(); ctx.arc(8, 6, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(12, 6, 2, 0, 7); ctx.fill();
+  } else {
+    const f = face || 1; ctx.scale(f, 1);
+    ctx.fillStyle = '#5a3a22'; for (let i = 0; i < 11; i++) { const a = Math.PI + 0.2 + i / 10 * (Math.PI - 0.4); ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.2) * 16 - 4, Math.sin(a - 0.2) * 14 + 4); ctx.lineTo(Math.cos(a) * 28 - 4, Math.sin(a) * 25 + 4); ctx.lineTo(Math.cos(a + 0.2) * 16 - 4, Math.sin(a + 0.2) * 14 + 4); ctx.fill(); }
+    ctx.fillStyle = '#7a4a2a'; ctx.beginPath(); ctx.ellipse(-4, 4, 18, 15, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f0d0a8'; ctx.beginPath(); ctx.ellipse(10, 8, 11, 9, -0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(20, 6, 3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(10, 3, 2.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e86a8a'; ctx.beginPath(); ctx.arc(7, 10, 2.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a7a3a'; ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(-4, -22); ctx.lineTo(4, -12); ctx.fill(); // satchel leaf hat
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(-10, 16, 5, 5); ctx.fillRect(4, 16, 5, 5);
+  }
+  ctx.restore();
+}
+function drawPortrait(who, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (who === 'hazel') drawHedgehog(0, 0, 0, false, 1, 2.2);
+  else if (who === 'thistle') { drawHedgehog(0, 0, 0, false, -1, 2.3); ctx.strokeStyle = '#ddd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-20, -4, 7, 0, 7); ctx.arc(-38, -4, 7, 0, 7); ctx.stroke(); }
+  else if (who === 'puddock') { ctx.fillStyle = '#6a9a3a'; ctx.beginPath(); ctx.ellipse(0, 10, 48, 38, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; for (const sx of [-20, 20]) { ctx.beginPath(); ctx.arc(sx, -22, 14, 0, 7); ctx.fill(); } ctx.fillStyle = '#222'; for (const sx of [-20, 20]) { ctx.beginPath(); ctx.arc(sx, -22, 6, 0, 7); ctx.fill(); } ctx.strokeStyle = '#3a5a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 14, 22, 0.2, 2.9); ctx.stroke(); ctx.fillStyle = '#c04a3a'; ctx.fillRect(-12, 34, 24, 8); }
+  else if (who === 'willow') { ctx.fillStyle = '#4a7a5a'; ctx.beginPath(); ctx.ellipse(0, 10, 54, 34, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#6aaa5a'; for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(-40 + i * 11, -14 - Math.sin(i) * 8, 9, 0, 7); ctx.fill(); } ctx.fillStyle = '#9a9a7a'; ctx.beginPath(); ctx.ellipse(46, 2, 18, 14, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(52, -2, 3, 0, 7); ctx.fill(); }
+  else if (who === 'bramble') { ctx.fillStyle = '#555'; ctx.beginPath(); ctx.ellipse(0, 6, 44, 40, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-8, -34); ctx.lineTo(8, -34); ctx.lineTo(6, 30); ctx.lineTo(-6, 30); ctx.fill(); ctx.fillStyle = '#222'; for (const sx of [-18, 18]) { ctx.beginPath(); ctx.arc(sx, -4, 5, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.arc(0, 26, 7, 0, 7); ctx.fill(); }
+  else if (who === 'glimmer') { const gl = ctx.createRadialGradient(0, 0, 5, 0, 0, 60); gl.addColorStop(0, 'rgba(255,240,120,.9)'); gl.addColorStop(1, 'rgba(255,240,120,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill(); ctx.fillStyle = '#e8d060'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-30 + i * 14, Math.sin(i + gt * 3) * 6, 11 - i, 0, 7); ctx.fill(); } ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-34, -3, 2.5, 0, 7); ctx.fill(); }
+  else if (who === 'queen') { ctx.fillStyle = '#b8a0d8'; const fl = Math.sin(gt * 4) * 0.15; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * 36, -6, 36, 26, sx * (0.5 + fl), 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(sx * 28, 24, 22, 16, -sx * 0.4, 0, 7); ctx.fill(); } ctx.fillStyle = '#7a5aa0'; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(sx * 40, -8, 9, 0, 7); ctx.fill(); } ctx.fillStyle = '#5a4a6a'; ctx.beginPath(); ctx.ellipse(0, 6, 12, 32, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd040'; ctx.beginPath(); ctx.moveTo(-10, -30); ctx.lineTo(-6, -42); ctx.lineTo(0, -32); ctx.lineTo(6, -42); ctx.lineTo(10, -30); ctx.fill(); ctx.fillStyle = '#fff'; for (const sx of [-5, 5]) { ctx.beginPath(); ctx.arc(sx, -18, 3, 0, 7); ctx.fill(); } }
+  else { ctx.fillStyle = '#c8b080'; ctx.beginPath(); ctx.arc(0, 0, 36, 0, 7); ctx.fill(); ctx.fillStyle = '#7a5a30'; ctx.font = 'bold 34px Georgia'; ctx.textAlign = 'center'; ctx.fillText('❦', 0, 12); }
+  ctx.restore();
+}
+function drawBackdrop(ch, W, H, par) {
+  const C = CHAPTERS[ch]; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.sky[0]); g.addColorStop(1, C.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (ch === 5) { ctx.fillStyle = 'rgba(255,240,200,.85)'; ctx.beginPath(); ctx.arc(W * 0.8, H * 0.2, 40, 0, 7); ctx.fill(); }
+  if (C.dark) { ctx.fillStyle = 'rgba(160,200,255,.5)'; for (let i = 0; i < 40; i++) { ctx.beginPath(); ctx.arc((i * 137 + par * 0.1) % W, (i * 71) % H, 1.5, 0, 7); ctx.fill(); } }
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer ? C.hill : shade(C.hill, 0.75); ctx.globalAlpha = layer ? 0.55 : 0.4; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 40; x += 40) ctx.lineTo(x, H * (0.55 + layer * 0.12) + Math.sin((x + par * (0.2 + layer * 0.2)) * 0.006 + layer * 2) * 50 + Math.sin((x + par * (0.2 + layer * 0.2)) * 0.017) * 20);
+    ctx.lineTo(W, H); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const r = (n >> 16) * f, g = (n >> 8 & 255) * f, b = (n & 255) * f; return `rgb(${r | 0},${g | 0},${b | 0})`; }
+let darkCv = null;
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (state === 'story') { drawStory(); return; }
+  if (!S) { drawBackdrop(0, SW, SH, gt * 30); drawHedgehog(SW / 2, SH * 0.82, gt * 3, true, 1, 2); return; }
+  const C = CHAPTERS[S.ch];
+  const fit = Math.min(SW / S.w, SH / S.h); Zm = Math.max(fit, Math.min(SW, SH) / 820);
+  const vw = SW / Zm, vh = SH / Zm;
+  let tx = ball.x, ty = ball.y - vh * 0.08;
+  if (state === 'aim') { tx += Math.cos(aim.a) * vw * 0.15; ty += Math.sin(aim.a) * vh * 0.1; }
+  tx = vw >= S.w ? S.w / 2 : clamp(tx, vw / 2, S.w - vw / 2); ty = vh >= S.h ? S.h - vh / 2 + Math.min((vh - S.h) * 0.5, (document.body.classList.contains('touch') ? 170 : 40) / Zm) : clamp(ty, vh / 2, S.h - vh / 2);
+  camX += (tx - camX) * 0.1; camY += (ty - camY) * 0.1;
+  drawBackdrop(S.ch, SW, SH, camX);
+  shake = Math.max(0, shake - 1 / 60); const sx = rnd(-1, 1) * shake * 14, sy = rnd(-1, 1) * shake * 14;
+  ctx.setTransform(DPR * Zm, 0, 0, DPR * Zm, DPR * (SW / 2 - camX * Zm + sx), DPR * (SH / 2 - camY * Zm + sy));
+  ctx.fillStyle = C.ground; ctx.fillRect(-3000, S.h - 2, S.w + 6000, 5000);
+  // water
+  for (const w of S.water) { const g = ctx.createLinearGradient(0, w.y, 0, w.y + w.h); g.addColorStop(0, 'rgba(90,180,230,.65)'); g.addColorStop(1, 'rgba(30,90,170,.8)'); ctx.fillStyle = g; ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; for (let k = 0; k < 6; k++) { const yy = w.y + ((gt * (w.cy ? 160 : 20) + k * w.h / 6) % w.h); ctx.beginPath(); for (let x = w.x; x <= w.x + w.w; x += 20) ctx.lineTo(x, yy + Math.sin(x * 0.05 + gt * 3) * 3); ctx.stroke(); } }
+  // wind
+  for (const w of S.wind) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; for (let k = 0; k < 10; k++) { const yy = w.y + w.h - ((gt * 300 + k * 97) % w.h), xx = w.x + ((k * 53) % w.w); ctx.beginPath(); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + 10 * Math.sin(gt * 4 + k), yy - 20, xx, yy - 40); ctx.stroke(); } }
+  // solids
+  for (const s of S.solids.concat(S.extra || [])) drawSolid(s, C);
+  for (const m of S.movers) if (m.k === 'plat') drawSolid({ k: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, m: 'wood' }, C);
+  for (const t of S.thorns) drawThorns(t);
+  for (const m of S.movers) if (m.k === 'thornball') { ctx.strokeStyle = '#5a4030'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.bx, m.by - 260); ctx.lineTo(m.x, m.y); ctx.stroke(); drawThornBall(m.x, m.y, m.r); }
+  for (const m of S.mush) { m.sq = Math.max(0, (m.sq || 0) - 1 / 60); const sq = 1 - m.sq * 0.8; ctx.fillStyle = '#f4ead8'; ctx.fillRect(m.x - m.r * 0.25, m.y - m.r * 0.2, m.r * 0.5, m.r * 0.2 + 30); ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1 + m.sq, sq); const cap = C.dark ? '#3ae0c0' : '#e8403a'; if (C.dark) { ctx.shadowColor = cap; ctx.shadowBlur = 30; } ctx.fillStyle = cap; ctx.beginPath(); ctx.arc(0, 0, m.r, Math.PI, 0); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(-m.r * 0.55 + k * m.r * 0.36, -m.r * (0.35 + (k % 2) * 0.3), m.r * 0.12, 0, 7); ctx.fill(); } ctx.restore(); }
+  // spores
+  S.spores.forEach((s, i) => { if (got[i]) return; const b = Math.sin(gt * 3 + i) * 5; const g = ctx.createRadialGradient(s[0], s[1] + b, 2, s[0], s[1] + b, 30); g.addColorStop(0, 'rgba(255,250,180,1)'); g.addColorStop(0.4, 'rgba(255,220,90,.7)'); g.addColorStop(1, 'rgba(255,220,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s[0], s[1] + b, 30, 0, 7); ctx.fill(); ctx.fillStyle = '#fff8d0'; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + gt; ctx.beginPath(); ctx.arc(s[0] + Math.cos(a) * 9, s[1] + b + Math.sin(a) * 9, 3, 0, 7); ctx.fill(); } });
+  // goal burrow
+  { const [gx, gy] = S.goal; ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(gx, gy, 44, 0, 7); ctx.fill(); ctx.fillStyle = '#c8803a'; ctx.beginPath(); ctx.arc(gx, gy, 36, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a5020'; ctx.lineWidth = 3; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(gx + k * 13, gy - 34 + Math.abs(k) * 3); ctx.lineTo(gx + k * 13, gy + 34 - Math.abs(k) * 3); ctx.stroke(); } ctx.fillStyle = '#ffd040'; ctx.beginPath(); ctx.arc(gx + 20, gy, 5, 0, 7); ctx.fill(); const p = 1 + Math.sin(gt * 4) * 0.08; ctx.strokeStyle = 'rgba(255,240,160,.7)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(gx, gy, 54 * p, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (S.queen) { const qx = S.goal[0] - 120, qy = S.goal[1] - 110 + Math.sin(gt * 2) * 14; drawPortrait('queen', qx, qy, 0.9); }
+  // aim preview
+  if (state === 'aim') {
+    const v = 250 + aim.p * (MAXV - 250); let px = ball.x, py = ball.y, vx = Math.cos(aim.a) * v, vy = Math.sin(aim.a) * v;
+    ctx.fillStyle = 'rgba(255,250,220,.9)';
+    for (let k = 0; k < 26; k++) { for (let j = 0; j < 3; j++) { const F = fieldsAt(px, py); vx += F.ax * 0.02; vy += F.ay * 0.02; if (F.drag) { vx *= Math.exp(-F.drag * 0.02); vy *= Math.exp(-F.drag * 0.02); } px += vx * 0.02; py += vy * 0.02; } ctx.globalAlpha = 1 - k / 28; ctx.beginPath(); ctx.arc(px, py, 6 - k * 0.15, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = `hsl(${120 - aim.p * 120},90%,55%)`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ball.x, ball.y, 36, aim.a - aim.p * 1.2, aim.a + aim.p * 1.2); ctx.stroke();
+  }
+  drawHedgehog(ball.x, ball.y, ball.rot, state === 'roll' || drag || state === 'aim' && aim.p > 0 && (keys.Space), state === 'aim' ? (Math.cos(aim.a) >= 0 ? 1 : -1) : 1);
+  for (const p of parts) { ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+  if (C.dark) {
+    if (!darkCv || darkCv.width !== cv.width || darkCv.height !== cv.height) { darkCv = document.createElement('canvas'); darkCv.width = cv.width; darkCv.height = cv.height; }
+    const g = darkCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, darkCv.width, darkCv.height); g.fillStyle = 'rgba(5,5,20,.88)'; g.fillRect(0, 0, darkCv.width, darkCv.height);
+    g.setTransform(DPR * Zm, 0, 0, DPR * Zm, DPR * (SW / 2 - camX * Zm), DPR * (SH / 2 - camY * Zm)); g.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r) => { const gr = g.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    hole(ball.x, ball.y, 230); for (const m of S.mush) hole(m.x, m.y - 20, 170); S.spores.forEach((s, i) => { if (!got[i]) hole(s[0], s[1], 120); }); hole(S.goal[0], S.goal[1], 160);
+    // Glimmer follows the ball
+    const gx = ball.x - 50 + Math.sin(gt * 2) * 20, gy = ball.y - 70 + Math.cos(gt * 3) * 10; hole(gx, gy, 140);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkCv, 0, 0);
+    ctx.setTransform(DPR * Zm, 0, 0, DPR * Zm, DPR * (SW / 2 - camX * Zm), DPR * (SH / 2 - camY * Zm)); ctx.fillStyle = '#ffe870'; ctx.shadowColor = '#ffe870'; ctx.shadowBlur = 20; ctx.beginPath(); ctx.arc(gx, gy, 6, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  }
+  drawHUD();
+}
+function drawSolid(s, C) {
+  const pts = s.k === 'rect' ? [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]] : s.pts;
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  if (s.m === 'wood') { const g = ctx.createLinearGradient(0, pts[0][1], 0, pts[2][1]); g.addColorStop(0, '#b07a4a'); g.addColorStop(1, '#7a4a2a'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 3; ctx.stroke(); return; }
+  ctx.fillStyle = C.ground; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 30; i++) { const x = pts[0][0] + ((i * 97) % Math.max(40, (pts[1][0] - pts[0][0]) || 200)), y = pts[0][1] + 30 + ((i * 53) % 200); ctx.beginPath(); ctx.arc(x, y, 6 + (i % 3) * 3, 0, 7); ctx.fill(); } ctx.restore();
+  // grass / moss top edges
+  ctx.strokeStyle = s.m === 'moss' ? '#7ad05a' : C.grass; ctx.lineWidth = s.m === 'moss' ? 16 : 10; ctx.lineCap = 'round';
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (b[0] > a[0] + 1 && Math.abs((b[1] - a[1]) / (b[0] - a[0])) < 1.2) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); if (s.m === 'moss') { ctx.fillStyle = '#9ae07a'; for (let x = a[0] + 10; x < b[0]; x += 26) { const y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); ctx.beginPath(); ctx.arc(x, y - 4, 7, 0, 7); ctx.fill(); } } } }
+}
+function drawThorns(t) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(t.x, t.y + t.h * 0.5, t.w, t.h * 0.5); ctx.fillStyle = '#5a3a2a'; for (let x = t.x; x < t.x + t.w; x += 14) { ctx.beginPath(); ctx.moveTo(x, t.y + t.h); ctx.lineTo(x + 7, t.y - 6 - (x % 3) * 3); ctx.lineTo(x + 14, t.y + t.h); ctx.fill(); } ctx.fillStyle = '#c03a5a'; for (let x = t.x + 20; x < t.x + t.w; x += 60) { ctx.beginPath(); ctx.arc(x, t.y + 6, 4, 0, 7); ctx.fill(); } }
+function drawThornBall(x, y, r) { ctx.save(); ctx.translate(x, y); ctx.rotate(gt); ctx.fillStyle = '#5a3a2a'; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28; ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.2) * r * 0.7, Math.sin(a - 0.2) * r * 0.7); ctx.lineTo(Math.cos(a) * (r + 12), Math.sin(a) * (r + 12)); ctx.lineTo(Math.cos(a + 0.2) * r * 0.7, Math.sin(a + 0.2) * r * 0.7); ctx.fill(); } ctx.fillStyle = '#3a5a2a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, 7); ctx.fill(); ctx.restore(); }
+function drawHUD() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.translate(SAFE.l, SAFE.t);
+  const W = SW - SAFE.l - SAFE.r, sm = W < 520;
+  ctx.fillStyle = 'rgba(40,25,10,.55)'; rr(10, 8, sm ? Math.min(W - 130, 250) : 300, 62, 12); ctx.fill();
+  ctx.fillStyle = '#fff4d0'; ctx.textAlign = 'left'; ctx.font = `bold ${sm ? 14 : 16}px Georgia`;
+  ctx.fillText(`${stageIdx + 1}. ${S.name}`, 20, 28);
+  ctx.font = `${sm ? 13 : 15}px Georgia`; ctx.fillText(`Flicks ${shots}/${S.par}`, 20, 52);
+  ctx.fillStyle = '#ff7a8a'; ctx.fillText('♥'.repeat(hearts) + '♡'.repeat(3 - hearts), sm ? 112 : 120, 52);
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = got[i] ? '#ffe07a' : 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc((sm ? 190 : 220) + i * 20, 47, 7, 0, 7); ctx.fill(); }
+  if (state === 'aim' && !document.body.classList.contains('touch')) { ctx.fillStyle = 'rgba(255,244,208,.75)'; ctx.font = '14px Georgia'; ctx.fillText('Drag back & release to flick · arrows + Space', 14, SH - SAFE.t - SAFE.b - 16); }
+  if (drag) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.strokeStyle = 'rgba(255,244,208,.6)'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(drag.x0, drag.y0); ctx.lineTo(drag.x, drag.y); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(drag.x0, drag.y0, 10, 0, 7); ctx.stroke(); }
+}
+function wrapText(t, x, y, maxW, lh) { const words = t.split(' '); let line = '', yy = y; for (const w of words) { const tl = line ? line + ' ' + w : w; if (ctx.measureText(tl).width > maxW && line) { ctx.fillText(line, x, yy); line = w; yy += lh; } else line = tl; } if (line) ctx.fillText(line, x, yy); return yy; }
+function drawStory() {
+  const st = STORY[storyIdx], L = st.lines[Math.min(storyLine, st.lines.length - 1)], ch = Math.min(storyIdx, 5);
+  drawBackdrop(ch, SW, SH, gt * 20);
+  const W = SW - SAFE.l - SAFE.r, H = SH - SAFE.t - SAFE.b; ctx.translate(SAFE.l, SAFE.t);
+  const portrait = W < H;
+  ctx.fillStyle = 'rgba(40,25,10,.55)'; rr(W / 2 - Math.min(W - 24, 520) / 2, 64, Math.min(W - 24, 520), 44, 14); ctx.fill();
+  ctx.fillStyle = '#fff4d0'; ctx.font = `bold ${portrait ? 17 : 22}px Georgia`; ctx.textAlign = 'center'; ctx.fillText(st.title, W / 2, 93);
+  // characters
+  const scale = Math.min(1.4, Math.min(W, H) / 380);
+  const groundY = portrait ? H * 0.5 : H * 0.52;
+  ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(W / 2, groundY + 60 * scale, W * 0.4, 20 * scale, 0, 0, 7); ctx.fill();
+  drawPortrait('hazel', W / 2 - 110 * scale, groundY, scale);
+  if (st.who !== 'hazel') drawPortrait(st.who, W / 2 + 110 * scale, groundY - (st.who === 'queen' || st.who === 'glimmer' ? 40 * scale : 0), scale);
+  else drawPortrait('thistle', W / 2 + 110 * scale, groundY + 10 * scale, scale * 0.9);
+  if (storyIdx === 0 && st.who === 'hazel') { ctx.fillStyle = '#fff'; ctx.font = `bold ${22 * scale}px Georgia`; ctx.fillText('z z z', W / 2 + 150 * scale, groundY - 50 * scale - Math.sin(gt * 2) * 8); }
+  // dialogue box
+  const bw = Math.min(W - 24, 640), bx = (W - bw) / 2, bh = portrait ? 190 : 150, by = H - bh - 16;
+  ctx.fillStyle = 'rgba(251,243,220,.96)'; rr(bx, by, bw, bh, 16); ctx.fill(); ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 3; ctx.stroke();
+  const C = CHAR[L[0]]; ctx.textAlign = 'left';
+  if (C.n) { ctx.fillStyle = C.c; ctx.font = 'bold 18px Georgia'; ctx.fillText(C.n, bx + 18, by + 30); }
+  ctx.fillStyle = '#3a2a1a'; ctx.font = `${L[0] === 'narr' ? 'italic ' : ''}${portrait ? 16 : 18}px Georgia`;
+  const shown = L[1].slice(0, Math.floor(typeT * 40)); wrapText(shown, bx + 18, by + (C.n ? 58 : 38), bw - 36, portrait ? 22 : 25);
+  ctx.fillStyle = 'rgba(122,96,64,.8)'; ctx.font = '13px Georgia'; ctx.textAlign = 'right'; ctx.fillText(`${storyLine + 1}/${st.lines.length} · tap / Space ▶`, bx + bw - 14, by + bh - 12);
+}
+
+/* ---------------- loop ---------------- */
+let last = performance.now();
+function update(dt) {
+  gt += dt;
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += 600 * dt; p.t -= dt; } parts = parts.filter(p => p.t > 0);
+  if (state === 'story') { typeT += dt; return; }
+  if (state === 'aim') {
+    const ra = 1.6 * dt, rp = 0.7 * dt;
+    if (keys.ArrowLeft || keys.KeyA || held.tA1) aim.a -= ra; if (keys.ArrowRight || keys.KeyD || held.tA2) aim.a += ra;
+    if (keys.ArrowUp || keys.KeyW || held.tP2) aim.p = clamp(aim.p + rp, 0.05, 1); if (keys.ArrowDown || keys.KeyS || held.tP1) aim.p = clamp(aim.p - rp, 0.05, 1);
+  }
+  if (S && (state === 'aim' || state === 'roll')) { const n = 3; for (let k = 0; k < n; k++) { if (state === 'roll' || state === 'aim') step(dt / n); } }
+  music(dt);
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  try { if (!state.startsWith('paused')) update(dt); draw(); } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+showTitle();
+requestAnimationFrame(frame);
+window.__autoPause = () => { if (state === 'aim' || state === 'roll') togglePause(); };
+window.__quill = {
+  get state() { return state; }, get stage() { return stageIdx; }, get ball() { return ball && { x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy }; }, get shots() { return shots; }, get hearts() { return hearts; }, get spores() { return got.filter(Boolean).length; },
+  goto(n) { initAudio(); loadStage(n); }, story(n) { initAudio(); startStory(n, () => showTitle()); }, skipStory() { if (state === 'story') { const f = afterStory; afterStory = null; f && f(); } },
+  shoot(a, p) { shoot(a, p); }, teleport(x, y) { if (ball) { ball.x = x; ball.y = y; ball.vx = ball.vy = 0; } }, win() { if (S) stageWin(); }
+};
+</script>
+</body>
+</html>
