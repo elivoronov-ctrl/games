@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Dustline Haul</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#c8743a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Dustline Haul: drive a big-rig across ten desert highway runs, through dust devils, rockslides and a roaring sandstorm, and deliver the cargo on time.">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#c8743a;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#3a2210}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+input,textarea{font-size:max(16px,1em)!important;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+button{touch-action:manipulation;font-family:inherit}
+.overlay{position:fixed;inset:0;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:rgba(60,25,5,.45);z-index:30}
+.hidden{display:none!important}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 8px);overflow:auto;
+  background:linear-gradient(170deg,#fff6e4,#f3dcb4);border:3px solid #b5421c;border-radius:20px;padding:16px 20px;max-width:620px;width:100%;box-sizing:border-box;box-shadow:0 10px 0 rgba(60,20,0,.35);text-align:center}
+h1{margin:0;font-size:clamp(36px,8vw,62px);color:#b5421c;letter-spacing:1px;text-shadow:0 3px 0 #fff,0 6px 0 rgba(90,40,10,.25);line-height:1}
+h2{margin:0 0 6px;color:#5a2a10;font-size:clamp(22px,4.6vw,30px)}
+p{margin:6px 0;line-height:1.38}
+.sub{color:#7a5a40;font-style:italic}
+.btn{background:linear-gradient(#e8742f,#b5421c);color:#fff;border:0;border-radius:14px;padding:11px 22px;font-size:19px;font-weight:bold;margin:7px 5px;cursor:pointer;box-shadow:0 4px 0 #6a2008;min-height:48px}
+.btn:active{transform:translateY(2px)}
+.btn.alt{background:linear-gradient(#4f8fb0,#2a6080);box-shadow:0 4px 0 #123a52}
+table.keys{margin:6px auto;border-collapse:collapse;font-size:14px}
+table.keys td{padding:2px 7px;text-align:left}
+table.keys td:first-child{font-weight:bold;color:#b5421c;text-align:right;white-space:nowrap}
+#levels{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+#levels button{min-height:56px;border-radius:12px;border:2px solid #5a2a10;background:#fff;font-weight:bold;font-size:14px;color:#3a2210;cursor:pointer;padding:2px;line-height:1.1}
+#levels button small{display:block;color:#e09000;font-size:12px}
+#levels button i{display:block;font-style:normal;font-size:10px;color:#7a5a40;font-weight:normal}
+#levels button:disabled{opacity:.35;cursor:default}
+.stars{font-size:34px;color:#f0b000;letter-spacing:4px;text-shadow:0 2px 0 #8a5a00}
+.big{font-size:22px;font-weight:bold;color:#5a2a10}
+#hud{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:5;pointer-events:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);font-weight:bold}
+#hud .row{background:rgba(60,25,5,.55);border-radius:12px;padding:5px 10px;margin-bottom:5px;display:table}
+#hLvl{font-size:14px}#hTime{font-size:22px}#hScore{font-size:14px;color:#ffe08a}
+#cargo{width:120px;height:10px;background:rgba(0,0,0,.4);border-radius:5px;overflow:hidden;margin-top:3px}
+#cargo i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6040,#ffd040,#80e060)}
+#topBtns{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:25;display:flex;gap:7px}
+#topBtns button{min-width:46px;min-height:46px;border-radius:12px;border:2px solid #fff;background:rgba(60,25,5,.5);color:#fff;font-size:20px;cursor:pointer;padding:0}
+#prog{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));width:min(50vw,360px);height:12px;border-radius:6px;background:rgba(60,25,5,.55);border:2px solid rgba(255,255,255,.8);z-index:5;pointer-events:none}
+#prog i{position:absolute;top:-7px;width:22px;height:22px;margin-left:-11px;font-style:normal;font-size:18px;line-height:22px;text-align:center;left:0}
+#prog b{position:absolute;right:-12px;top:-9px;font-size:20px}
+#speed{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));z-index:5;pointer-events:none;color:#fff;font-weight:bold;text-shadow:0 1px 3px #000;background:rgba(60,25,5,.55);border-radius:12px;padding:4px 10px;font-size:20px;text-align:right}
+#speed small{font-size:11px;display:block;color:#ffe08a}
+#toast{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);z-index:20;color:#fff;font-weight:bold;font-size:clamp(20px,4.5vw,34px);text-align:center;text-shadow:0 3px 0 #6a2008,0 0 14px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
+#touch{display:none;position:fixed;inset:0;z-index:10;pointer-events:none}
+body.touch #touch{display:block}
+#touch .tb{position:absolute;pointer-events:auto;width:76px;height:76px;border-radius:50%;background:rgba(255,240,220,.22);border:3px solid rgba(255,255,255,.6);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;font-weight:bold;text-shadow:0 1px 3px #000;box-sizing:border-box}
+#touch .tb.on{background:rgba(255,200,120,.5)}
+#tL{left:calc(14px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom))}
+#tR{left:calc(104px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom))}
+#tG{right:calc(14px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom))}
+#tB{right:calc(100px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom))}
+#tH{right:calc(100px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));width:58px!important;height:58px!important;font-size:22px!important}
+@media (pointer:coarse){#touch{display:block}}
+@media (max-width:900px){#prog{top:calc(124px + env(safe-area-inset-top));width:70vw}}
+</style>
+<script>
+(function(){
+  var ctxs = [], AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { var Wr = function(o){ var x = o ? new AC(o) : new AC(); ctxs.push(x); return x; }; Wr.prototype = AC.prototype; window.AudioContext = Wr; if (window.webkitAudioContext) window.webkitAudioContext = Wr; }
+  function resume(){ if (window.__canResumeAudio && !window.__canResumeAudio()) return; ctxs.forEach(function(x){ if (x.state !== 'running' && x.state !== 'closed') { try { var p = x.resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } }); }
+  ['touchend','pointerup','click','keydown'].forEach(function(ev){ addEventListener(ev, resume, true); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) { try { window.__autoPause && window.__autoPause(); } catch(e){} } else resume(); });
+  addEventListener('pagehide', function(){ try { window.__autoPause && window.__autoPause(); } catch(e){} });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ var t = e.target; if (t && t.closest && t.closest('.card,input,textarea')) return; if (e.cancelable) e.preventDefault(); }, {passive:false});
+  window.SAFE = {t:0, r:0, b:0, l:0};
+  var probe = null;
+  function readSafe(){ if (!probe && document.body) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(probe); }
+    if (probe) { var s = getComputedStyle(probe); SAFE.t = parseFloat(s.paddingTop)||0; SAFE.r = parseFloat(s.paddingRight)||0; SAFE.b = parseFloat(s.paddingBottom)||0; SAFE.l = parseFloat(s.paddingLeft)||0; } }
+  document.addEventListener('DOMContentLoaded', readSafe); addEventListener('resize', readSafe);
+  var rt = 0; function kick(){ clearTimeout(rt); rt = setTimeout(function(){ readSafe(); dispatchEvent(new Event('resize')); }, 250); }
+  addEventListener('orientationchange', kick);
+  if (window.visualViewport) visualViewport.addEventListener('resize', function(){ if (Math.abs(visualViewport.height - innerHeight) > 1 || Math.abs(visualViewport.width - innerWidth) > 1) kick(); });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div class="row"><div id="hLvl">1 · Mesa Morning</div><div id="hTime">⏱ 60.0</div><div id="hScore">Score 0 · Best 0</div>
+  <div style="font-size:12px">Cargo<div id="cargo"><i></i></div></div></div>
+</div>
+<div id="prog" class="hidden"><i>🚚</i><b>🏁</b></div>
+<div id="speed" class="hidden">0<small>MPH</small></div>
+<div id="topBtns"><button id="bPause" aria-label="Pause">⏸</button><button id="bMute" aria-label="Mute">♪</button></div>
+<div id="toast"></div>
+<div id="touch">
+  <div class="tb" id="tL">◀</div><div class="tb" id="tR">▶</div>
+  <div class="tb" id="tG">⛽</div><div class="tb" id="tB">🛑</div><div class="tb" id="tH">📯</div>
+</div>
+
+<div id="title" class="overlay"><div class="card">
+  <h1>Dustline Haul</h1>
+  <p class="sub">Ten runs across the Red Mesa desert. One big rig. No excuses for late cargo.</p>
+  <p>You are <b>Rosa Vega</b>, the newest driver at Dustline Freight. Haul your trailer down sun-baked highways, past tumbleweeds, cattle, dust devils and rockslides, and reach each depot before the clock runs out. Keep the cargo in one piece: every bump costs you.</p>
+  <table class="keys">
+    <tr><td>← → / A D</td><td>steer (stay on the asphalt!)</td></tr>
+    <tr><td>↑ / W</td><td>throttle (boost above cruise speed)</td></tr>
+    <tr><td>↓ / S</td><td>brake</td></tr>
+    <tr><td>Space / 📯</td><td>air horn: scares cattle off the road</td></tr>
+    <tr><td>P / Esc · M</td><td>pause · mute</td></tr>
+    <tr><td>Touch</td><td>◀ ▶ steer, ⛽ throttle, 🛑 brake</td></tr>
+  </table>
+  <p style="font-size:14px">⛽ jerrycans add time · 📦 gold crates add score · stars for cargo and time left</p>
+  <div id="levels"></div>
+  <button class="btn" id="bStart">Start Hauling</button>
+  <p id="tBest" class="sub" style="font-size:14px"></p>
+</div></div>
+
+<div id="brief" class="overlay hidden"><div class="card">
+  <h2 id="bTitle">Run 1</h2><p id="bText"></p><p class="big" id="bGoal"></p>
+  <button class="btn" id="bGo">Roll Out</button>
+</div></div>
+
+<div id="pause" class="overlay hidden"><div class="card">
+  <h2>Paused</h2><p>Rosa pulls over for a cold soda.</p>
+  <button class="btn" id="bResume">Resume</button><button class="btn alt" id="bRestart">Restart Run</button><button class="btn alt" id="bMenu">Menu</button>
+</div></div>
+
+<div id="done" class="overlay hidden"><div class="card">
+  <h2 id="dTitle">Delivered!</h2><div class="stars" id="dStars">★★★</div><p id="dText"></p><p class="big" id="dScore"></p>
+  <button class="btn" id="bNext">Next Run</button><button class="btn alt" id="bRetry">Retry</button><button class="btn alt" id="bMenu2">Menu</button>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+let rng = 1; const srand = s => { rng = s; }; const sr = () => { rng = (rng * 16807) % 2147483647; return rng / 2147483647; };
+
+// ---------- storage ----------
+const SKEY = 'dustline-haul-v1';
+let save = { unlocked: 1, stars: {}, best: 0, bestRun: {} };
+try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
+
+// ---------- levels ----------
+const LEVELS = [
+  { name: 'Mesa Morning', text: 'Your first run: a quiet two-lane highway past the red mesas. Learn the rig, stay on the asphalt and dodge the odd rock.', L: 1500, curve: [14, .004, 5, .011], sky: 0xf6c890, fog: [60, 420], fogC: 0xf1c08a, ground: 0xd9955a, ob: { rock: 14, fuel: 5, crate: 8 } },
+  { name: 'Cactus Flats', text: 'The wind is up and the tumbleweeds are rolling. They bounce across the road without warning.', L: 1800, curve: [18, .0045, 6, .012], sky: 0xf8d59c, fog: [60, 400], fogC: 0xf3cc95, ground: 0xdca060, ob: { rock: 10, tumble: 26, fuel: 6, crate: 9 } },
+  { name: 'Canyon Switchbacks', text: 'The road snakes down Red Canyon. The bends throw the rig outwards: steer into them and ease off the throttle.', L: 2000, curve: [40, .006, 12, .016], sky: 0xf0b680, fog: [50, 380], fogC: 0xe8a878, ground: 0xc8703e, ob: { rock: 14, tumble: 10, car: 8, fuel: 6, crate: 10 } },
+  { name: 'Dust Devil Alley', text: 'Spinning dust devils wander over the flats. They shove the trailer sideways and sandblast the cargo.', L: 2100, curve: [22, .005, 8, .013], sky: 0xf2c48a, fog: [45, 330], fogC: 0xe8b47a, ground: 0xd8985a, ob: { rock: 10, tumble: 12, devil: 14, car: 6, fuel: 7, crate: 10 } },
+  { name: 'Salt Pan Night', text: 'A night run over the white salt pan. Only your headlights, the reflectors and the stars. Cattle wander out of the dark: use the horn!', L: 2200, curve: [20, .0045, 8, .012], sky: 0x141a3a, fog: [25, 230], fogC: 0x1a2040, ground: 0xb8b8c8, night: true, ob: { rock: 12, cattle: 14, car: 8, fuel: 7, crate: 10 } },
+  { name: 'Rockslide Pass', text: 'Boulders tumble off the cliffs of Rockslide Pass. Watch for the shadows on the road and get out from under them.', L: 2300, curve: [32, .0055, 10, .015], sky: 0xeaa874, fog: [50, 360], fogC: 0xe09a68, ground: 0xb86438, ob: { rock: 14, fall: 22, car: 8, fuel: 7, crate: 10 } },
+  { name: 'Dune Sea', text: 'The highway crosses the great dunes. Drifts of sand pile over the asphalt and drag the rig to a crawl.', L: 2400, curve: [26, .005, 10, .014], sky: 0xf8d090, fog: [40, 300], fogC: 0xf0c080, ground: 0xe8b068, storm: .25, ob: { rock: 8, drift: 24, tumble: 12, devil: 6, car: 6, fuel: 8, crate: 10 } },
+  { name: 'Mirage Highway', text: 'A long hot straight with heavy traffic. The heat haze makes the oncoming trucks shimmer. Overtake with care!', L: 2600, curve: [16, .004, 6, .01], sky: 0xfff0c8, fog: [40, 340], fogC: 0xfff0c0, ground: 0xe8b878, mirage: true, ob: { rock: 8, car: 18, onc: 20, tumble: 10, fuel: 8, crate: 10 } },
+  { name: 'The Haboob', text: 'A wall of sand rolls across the desert. Visibility drops to almost nothing. Trust the reflector posts and keep moving.', L: 2600, curve: [24, .005, 9, .013], sky: 0xb86a3a, fog: [6, 95], fogC: 0xb0683a, ground: 0xb87040, storm: 1, ob: { rock: 12, drift: 14, devil: 10, car: 8, onc: 8, cattle: 6, fuel: 9, crate: 10 } },
+  { name: 'The Last Depot', text: 'The big one. The storm is chasing you all the way to Dustline HQ. Everything the desert has, all at once.', L: 3000, curve: [34, .0055, 12, .015], sky: 0xd88850, fog: [25, 220], fogC: 0xd08050, ground: 0xc87848, storm: .6, ob: { rock: 12, tumble: 12, devil: 10, car: 10, onc: 10, cattle: 8, fall: 12, drift: 10, fuel: 10, crate: 12 } },
+];
+LEVELS.forEach(l => { l.time = Math.round(l.L / 26) + 6; });
+
+// ---------- renderer ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .5, 900);
+scene.fog = new THREE.Fog(0xf1c08a, 60, 420);
+const hemi = new THREE.HemisphereLight(0xfff0d8, 0x8a5030, .9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d0, 1.6); sun.castShadow = true;
+const mobile = matchMedia('(pointer:coarse)').matches;
+sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 });
+scene.add(sun); scene.add(sun.target);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 78 : 62;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ground with procedural sand texture
+function sandTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) { const v = 200 + Math.random() * 55 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  g.strokeStyle = 'rgba(150,150,150,.35)'; g.lineWidth = 2;
+  for (let y = 0; y < 256; y += 16) { g.beginPath(); for (let x = 0; x <= 256; x += 8) g.lineTo(x, y + Math.sin(x / 20 + y) * 4); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 40); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const groundMat = new THREE.MeshLambertMaterial({ color: 0xd9955a, map: sandTex() });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), groundMat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+// sky dome with gradient
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color(0x6aa8e0) }, bot: { value: new THREE.Color(0xf6c890) } },
+  vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 vp; void main(){ float h = clamp(vp.y*2.2,0.0,1.0); gl_FragColor = linearToOutputTexel(vec4(mix(bot, top, h),1.0)); }' });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 24, 12), skyMat); scene.add(sky);
+const sunDisk = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, depthWrite: false, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 20, 64, 64, 64); r.addColorStop(0, 'rgba(255,250,215,1)'); r.addColorStop(.45, 'rgba(255,244,190,1)'); r.addColorStop(.5, 'rgba(255,230,160,.5)'); r.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() }));
+sunDisk.scale.set(130, 130, 1); scene.add(sunDisk);
+// stars for night
+const starGeo = new THREE.BufferGeometry(); { const p = []; for (let i = 0; i < 500; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.3 + .1; p.push(Math.cos(a) * Math.cos(e) * 700, Math.sin(e) * 700, Math.sin(a) * Math.cos(e) * 700); } starGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); }
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false })); scene.add(stars);
+
+// ---------- road ----------
+let LV = LEVELS[0], C = [14, .004, 5, .011], P = [0, 0];
+const cx = d => C[0] * Math.sin(d * C[1] + P[0]) + C[2] * Math.sin(d * C[3] + P[1]) - (C[0] * Math.sin(P[0]) + C[2] * Math.sin(P[1]));
+const cxd = d => C[0] * C[1] * Math.cos(d * C[1] + P[0]) + C[2] * C[3] * Math.cos(d * C[3] + P[1]);
+const cxdd = d => -C[0] * C[1] * C[1] * Math.sin(d * C[1] + P[0]) - C[2] * C[3] * C[3] * Math.sin(d * C[3] + P[1]);
+const HALF = 7.5;
+let roadGroup = null;
+const roadMat = new THREE.MeshLambertMaterial({ color: 0x3a3438 });
+const shoulderMat = new THREE.MeshLambertMaterial({ color: 0x8a6a50 });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffd040 });
+const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf8f0e0 });
+function strip(d0, d1, off0, off1, y, step, mat) {
+  const pos = [], idx = []; let n = 0;
+  for (let d = d0; d <= d1 + 0.01; d += step) {
+    const x = cx(d), t = cxd(d), k = 1 / Math.sqrt(1 + t * t), nx = k, nz = t * k; // normal in x/z
+    pos.push(x + nx * off0, y, -d + nz * off0, x + nx * off1, y, -d + nz * off1);
+    if (n > 0) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    n++;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
+}
+function buildRoad() {
+  if (roadGroup) { scene.remove(roadGroup); roadGroup.traverse(o => o.geometry && o.geometry.dispose()); }
+  roadGroup = new THREE.Group();
+  const end = LV.L + 400;
+  roadGroup.add(strip(-60, end, -HALF - 2.5, HALF + 2.5, .02, 4, shoulderMat));
+  roadGroup.add(strip(-60, end, -HALF, HALF, .05, 4, roadMat));
+  roadGroup.add(strip(-60, end, -HALF + .3, -HALF + .6, .08, 4, edgeMat));
+  roadGroup.add(strip(-60, end, HALF - .6, HALF - .3, .08, 4, edgeMat));
+  // centre dashes merged in one geometry
+  const pos = [], idx = []; let n = 0;
+  for (let d = -60; d < end; d += 12) {
+    for (const dd of [d, d + 6]) { const x = cx(dd), t = cxd(dd), k = 1 / Math.sqrt(1 + t * t); pos.push(x - k * .18, .09, -dd - t * k * .18, x + k * .18, .09, -dd + t * k * .18); }
+    idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); n += 4;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  roadGroup.add(new THREE.Mesh(g, lineMat));
+  // finish gate: Dustline depot
+  const depot = new THREE.Group();
+  const dd = LV.L, dx = cx(dd), ang = Math.atan(cxd(dd));
+  const postM = new THREE.MeshLambertMaterial({ color: 0x7a3a18 });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1, 9, 1), postM); p.position.set(s * (HALF + 2), 4.5, 0); p.castShadow = true; depot.add(p); }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 6, 2.4, .6), new THREE.MeshLambertMaterial({ color: 0xe8742f })); sign.position.y = 9; depot.add(sign);
+  const chk = document.createElement('canvas'); chk.width = 256; chk.height = 32; const cg = chk.getContext('2d');
+  cg.fillStyle = '#e8742f'; cg.fillRect(0, 0, 256, 32); cg.fillStyle = '#fff'; cg.font = 'bold 24px sans-serif'; cg.textAlign = 'center'; cg.fillText('DUSTLINE DEPOT', 128, 25);
+  const st = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 5, 2.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(chk) })); st.position.set(0, 9, .31); depot.add(st);
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 12), new THREE.MeshLambertMaterial({ color: 0xc8c0b0 })); shed.position.set(HALF + 16, 3.5, -12); shed.castShadow = true; depot.add(shed);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(17, .8, 13), new THREE.MeshLambertMaterial({ color: 0xb5421c })); roof.position.set(HALF + 16, 7.2, -12); depot.add(roof);
+  depot.position.set(dx, 0, -dd); depot.rotation.y = -ang; roadGroup.add(depot);
+  scene.add(roadGroup);
+}
+
+// ---------- shared geometries/materials ----------
+const M = c => new THREE.MeshLambertMaterial({ color: c });
+const G = {
+  box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 10), rock: new THREE.DodecahedronGeometry(1, 0),
+  ico: new THREE.IcosahedronGeometry(1, 1), cone: new THREE.ConeGeometry(1, 1, 12, 1, true), sph: new THREE.SphereGeometry(1, 12, 8),
+};
+const MAT = { cactus: M(0x4f8a3a), rock: M(0x9a5a3a), mesa: M(0xb85a30), mesaTop: M(0xd07848), pole: M(0x6a4a30), tumble: new THREE.MeshLambertMaterial({ color: 0xa88850, wireframe: true }),
+  gold: new THREE.MeshLambertMaterial({ color: 0xffc830, emissive: 0x805000 }), fuel: new THREE.MeshLambertMaterial({ color: 0xe03020, emissive: 0x500800 }),
+  cow: M(0xf4ece0), cowSpot: M(0x302820), tire: M(0x222222), glass: new THREE.MeshLambertMaterial({ color: 0x80c0e0, emissive: 0x203040 }),
+  refl: new THREE.MeshBasicMaterial({ color: 0xff8020 }), shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .35, depthWrite: false }),
+  devil: new THREE.MeshLambertMaterial({ color: 0xd8a870, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false }),
+  drift: M(0xe8b870) };
+function part(g, m, sx, sy, sz, x, y, z, parent, shadow = true) { const o = new THREE.Mesh(g, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); if (shadow) o.castShadow = true; parent.add(o); return o; }
+
+// ---------- truck ----------
+function makeTruck(color, trailerColor) {
+  const t = new THREE.Group();
+  const body = M(color), trl = M(trailerColor), chrome = M(0xd0d0d8);
+  part(G.box, body, 2.6, 2.2, 3.2, 0, 2.2, -4.2, t);          // cab
+  part(G.box, body, 2.6, 1.2, 2.2, 0, 1.6, -6.6, t);          // hood
+  part(G.box, MAT.glass, 2.3, .9, .1, 0, 2.9, -5.85, t, false); // windshield
+  part(G.box, chrome, 2.7, .5, .3, 0, 1.2, -7.75, t);         // bumper
+  part(G.cyl, chrome, .35, 3.2, .35, 1.25, 3.2, -3.0, t);     // stacks
+  part(G.cyl, chrome, .35, 3.2, .35, -1.25, 3.2, -3.0, t);
+  part(G.box, trl, 2.8, 3.0, 8.5, 0, 2.6, 2.4, t);            // trailer
+  part(G.box, M(0xffffff), 2.82, .5, 8.52, 0, 2.6, 2.4, t, false); // stripe
+  const lc = document.createElement('canvas'); lc.width = 128; lc.height = 136; const lg = lc.getContext('2d');
+  lg.fillStyle = '#d8d0c0'; lg.fillRect(0, 0, 128, 136); lg.fillStyle = '#b5421c'; lg.fillRect(0, 50, 128, 30); lg.fillStyle = '#fff'; lg.font = 'bold 19px sans-serif'; lg.textAlign = 'center'; lg.fillText('DUSTLINE', 64, 72);
+  lg.strokeStyle = '#8a8070'; lg.lineWidth = 3; lg.beginPath(); lg.moveTo(64, 0); lg.lineTo(64, 50); lg.moveTo(64, 80); lg.lineTo(64, 136); lg.stroke(); lg.fillStyle = '#ffb020'; for (let i = 0; i < 8; i++) lg.fillRect(i * 16, 124, 8, 12);
+  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.9), new THREE.MeshLambertMaterial({ map: lt })); rear.position.set(0, 2.6, 6.69); t.add(rear);
+  const wheels = [];
+  for (const [z, s] of [[-6.2, 1], [-3.4, 1], [-2.2, 1], [4.6, 1], [5.8, 1]]) for (const x of [-1.35, 1.35]) { const w = part(G.cyl, MAT.tire, .9, .5, .9, x, .55, z, t); w.rotation.z = Math.PI / 2; wheels.push(w); }
+  const hl = []; for (const x of [-.9, .9]) hl.push(part(G.box, new THREE.MeshBasicMaterial({ color: 0xfff8d0 }), .5, .3, .1, x, 1.6, -7.72, t, false));
+  const tl = []; for (const x of [-1.2, 1.2]) tl.push(part(G.box, new THREE.MeshBasicMaterial({ color: 0x801010 }), .4, .3, .1, x, 1.3, 6.7, t, false));
+  t.userData = { wheels, tl };
+  return t;
+}
+const truck = makeTruck(0xd83a20, 0xe8e0d0); scene.add(truck);
+const headL = new THREE.SpotLight(0xfff0c0, 0, 120, .5, .5, 1); headL.position.set(0, 2, -8); truck.add(headL);
+const headT = new THREE.Object3D(); headT.position.set(0, 0, -40); truck.add(headT); headL.target = headT;
+
+// ---------- props ----------
+let props = [], obs = [];
+function clearWorld() { for (const o of props) scene.remove(o); for (const o of obs) if (o.m) scene.remove(o.m), o.sh && scene.remove(o.sh); props = []; obs = []; }
+function cactus(x, z, s) { const g = new THREE.Group(); part(G.cyl, MAT.cactus, .9, 5, .9, 0, 2.5, 0, g); const a = part(G.cyl, MAT.cactus, .6, 2, .6, .9, 3, 0, g); part(G.cyl, MAT.cactus, .6, 1.4, .6, -.9, 2.4, 0, g); a.position.y = 3.2; g.children[2].position.set(-.9, 2.6, 0); g.scale.setScalar(s); g.position.set(x, 0, z); g.rotation.y = Math.random() * 6; return g; }
+function mesa(x, z, s) { const g = new THREE.Group(); part(G.cyl, MAT.mesa, 30, 24, 30, 0, 12, 0, g, false); part(G.cyl, MAT.mesaTop, 31, 2, 31, 0, 24, 0, g, false); g.children[0].geometry = new THREE.CylinderGeometry(.42, .5, 1, 9); g.scale.set(s, s * rnd(.6, 1.2), s * rnd(.6, 1.2)); g.position.set(x, 0, z); return g; }
+function buildProps() {
+  srand(LEVELS.indexOf(LV) * 97 + 13);
+  for (let d = 0; d < LV.L + 300; d += 14) {
+    for (const side of [-1, 1]) {
+      if (sr() < .55) { const off = side * (HALF + 6 + sr() * 50); const x = cx(d) + off, s = .5 + sr() * .8; const o = sr() < .6 ? cactus(x, -d, s) : part(G.rock, MAT.rock, 1.5 + sr() * 3, 1 + sr() * 2, 1.5 + sr() * 3, x, .4, -d, scene); if (o.parent !== scene) scene.add(o); props.push(o); }
+    }
+    if (d % 42 < 14) { // reflector posts + telephone poles
+      for (const side of [-1, 1]) { const x = cx(d) + side * (HALF + 1.6); const p = part(G.box, MAT.pole, .2, 1.2, .2, x, .6, -d, scene, false); props.push(p); const r = part(G.box, MAT.refl, .24, .25, .24, x, 1.1, -d, scene, false); props.push(r); }
+    }
+    if (d % 84 < 14) { const x = cx(d) + HALF + 9; const p = part(G.cyl, MAT.pole, .35, 10, .35, x, 5, -d, scene); props.push(p); const c = part(G.box, MAT.pole, 3, .25, .25, x, 9.2, -d, scene); props.push(c); }
+  }
+  for (let i = 0; i < 18; i++) { const d = sr() * (LV.L + 600), side = sr() < .5 ? -1 : 1; const m = mesa(cx(d) + side * (120 + sr() * 200), -d, .8 + sr() * 1.6); scene.add(m); props.push(m); }
+}
+
+// ---------- obstacles ----------
+function makeOb(type, d, ox) {
+  const o = { type, d, ox, vx: 0, vd: 0, w: 1.4, len: 2, dmg: 10, hit: false, y: 0, t: Math.random() * 6 };
+  let m;
+  if (type === 'rock') { m = part(G.rock, MAT.rock, 1.2, .9, 1.2, 0, .6, 0, scene); o.w = 1.3; o.dmg = 14; }
+  else if (type === 'tumble') { m = part(G.ico, MAT.tumble, 1, 1, 1, 0, 1, 0, scene); o.w = 1.1; o.dmg = 4; o.vx = (Math.random() < .5 ? -1 : 1) * rnd(2.5, 5); o.ox = -Math.sign(o.vx) * rnd(8, 16); }
+  else if (type === 'car' || type === 'onc') {
+    m = new THREE.Group(); const col = [0x3a7ad8, 0x40a060, 0xe0c020, 0x8a40c0, 0xe0e0e0, 0x20a0a0][Math.random() * 6 | 0];
+    part(G.box, M(col), 2.1, 1, 4.2, 0, .9, 0, m); part(G.box, MAT.glass, 1.8, .7, 2.2, 0, 1.7, .2, m);
+    for (const z of [-1.4, 1.4]) for (const x of [-1, 1]) { const w = part(G.cyl, MAT.tire, .7, .35, .7, x, .35, z, m); w.rotation.z = Math.PI / 2; }
+    if (type === 'onc') { o.ox = -3.6; o.vd = -rnd(16, 22); part(G.box, new THREE.MeshBasicMaterial({ color: 0xfff4c0 }), .4, .25, .1, .6, .9, 2.12, m, false); part(G.box, new THREE.MeshBasicMaterial({ color: 0xfff4c0 }), .4, .25, .1, -.6, .9, 2.12, m, false); }
+    else { o.ox = 3.6; o.vd = rnd(12, 17); part(G.box, new THREE.MeshBasicMaterial({ color: 0xff3020 }), .4, .25, .1, .6, .9, 2.12, m, false); part(G.box, new THREE.MeshBasicMaterial({ color: 0xff3020 }), .4, .25, .1, -.6, .9, 2.12, m, false); }
+    o.w = 2.1; o.len = 4.4; o.dmg = 22; scene.add(m);
+  }
+  else if (type === 'cattle') {
+    m = new THREE.Group(); part(G.box, MAT.cow, 2.4, 1.2, 1.1, 0, 1.5, 0, m); part(G.box, MAT.cowSpot, .8, .8, 1.12, .3, 1.7, 0, m); part(G.box, MAT.cow, .8, .8, .8, 1.5, 1.9, 0, m);
+    for (const x of [-.8, .8]) for (const z of [-.35, .35]) part(G.box, MAT.cowSpot, .25, 1, .25, x, .5, z, m);
+    o.w = 1.6; o.len = 2.5; o.dmg = 18; o.ox = rnd(-14, 14); o.vx = (Math.random() < .5 ? -1 : 1) * 1.3; scene.add(m);
+  }
+  else if (type === 'devil') { m = new THREE.Group(); for (let i = 0; i < 3; i++) { const c = part(G.cone, MAT.devil, 2.5 + i * 1.2, 12, 2.5 + i * 1.2, 0, 6, 0, m, false); c.rotation.x = Math.PI; } o.w = 4.5; o.len = 6; o.dmg = 0; o.vx = rnd(2, 4) * (Math.random() < .5 ? -1 : 1); scene.add(m); }
+  else if (type === 'fall') { m = part(G.rock, MAT.rock, 1.8, 1.5, 1.8, 0, 40, 0, scene); o.y = 40; o.w = 2; o.len = 3; o.dmg = 26; o.sh = new THREE.Mesh(new THREE.CircleGeometry(2.2, 16), MAT.shadow); o.sh.rotation.x = -Math.PI / 2; o.sh.visible = false; scene.add(o.sh); }
+  else if (type === 'drift') { m = part(G.sph, MAT.drift, 5, .6, 4, 0, 0, 0, scene, false); o.w = 4.5; o.len = 7; o.dmg = 0; o.ox = rnd(-4, 4); }
+  else if (type === 'fuel') { m = new THREE.Group(); part(G.box, MAT.fuel, .9, 1.2, .5, 0, 0, 0, m); part(G.cyl, MAT.fuel, .2, .4, .2, .25, .75, 0, m); scene.add(m); o.y = 1.4; o.w = 1.6; o.pick = 1; }
+  else if (type === 'crate') { m = part(G.box, MAT.gold, 1.2, 1.2, 1.2, 0, 0, 0, scene); o.y = 1.4; o.w = 1.6; o.pick = 1; }
+  o.m = m; return o;
+}
+function buildObs() {
+  const L = LV.L;
+  for (const [type, n] of Object.entries(LV.ob)) {
+    for (let i = 0; i < n; i++) {
+      const d = 120 + (i + Math.random() * .8) * (L - 200) / n;
+      let ox = (Math.random() < .5 ? -1 : 1) * rnd(.5, 5.5);
+      obs.push(makeOb(type, d, ox));
+    }
+  }
+}
+
+// ---------- particles ----------
+const MAXP = mobile ? 250 : 500;
+const pGeo = new THREE.BufferGeometry(); const pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.6, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ map: dotTex, size: .7, vertexColors: true, transparent: true, opacity: .9, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
+const parts = [];
+function burst(x, y, z, n, col, spd = 8, life = 1) { const c = new THREE.Color(col); for (let i = 0; i < n; i++) { if (parts.length >= MAXP) parts.shift(); parts.push({ x, y, z, vx: rnd(-1, 1) * spd, vy: rnd(.2, 1) * spd, vz: rnd(-1, 1) * spd, l: life * rnd(.5, 1), c }); } }
+function updParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.l -= dt; if (p.l <= 0) { parts.splice(i, 1); continue; } p.vy -= 14 * dt; p.x += p.vx * dt; p.y = Math.max(.1, p.y + p.vy * dt); p.z += p.vz * dt; }
+  for (let i = 0; i < MAXP; i++) { const p = parts[i]; if (p) { pPos[i * 3] = p.x; pPos[i * 3 + 1] = p.y; pPos[i * 3 + 2] = p.z; pCol[i * 3] = p.c.r; pCol[i * 3 + 1] = p.c.g; pCol[i * 3 + 2] = p.c.b; } else { pPos[i * 3 + 1] = -99; } }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+// sand streaks for storms
+const SN = mobile ? 300 : 700; const sGeo = new THREE.BufferGeometry(); const sPos = new Float32Array(SN * 3);
+for (let i = 0; i < SN; i++) { sPos[i * 3] = rnd(-40, 40); sPos[i * 3 + 1] = rnd(0, 14); sPos[i * 3 + 2] = rnd(-60, 10); }
+sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const sand = new THREE.Points(sGeo, new THREE.PointsMaterial({ map: dotTex, color: 0xf0c890, size: .45, transparent: true, opacity: .7, depthWrite: false })); sand.frustumCulled = false; scene.add(sand);
+
+// ---------- audio ----------
+let AC = null, master = null, muted = false, eng = null, engF = null, engG = null;
+try { muted = localStorage.getItem('dustline-mute') === '1'; } catch (e) {}
+function initAudio() {
+  if (AC) return; try {
+    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted ? 0 : .5; master.connect(AC.destination);
+    eng = AC.createOscillator(); eng.type = 'sawtooth'; eng.frequency.value = 40; engF = AC.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 300; engG = AC.createGain(); engG.gain.value = 0;
+    eng.connect(engF); engF.connect(engG); engG.connect(master); eng.start();
+  } catch (e) { AC = null; }
+}
+function tone(f, d, type = 'square', v = .2, slide = 0, delay = 0) { if (!AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + .05); }
+function noise(d, v = .3, f = 800) { if (!AC) return; const b = AC.createBuffer(1, AC.sampleRate * d | 0, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = AC.createBufferSource(); s.buffer = b; const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = AC.createGain(); g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
+const sfx = {
+  horn: () => { tone(233, .6, 'sawtooth', .15); tone(294, .6, 'sawtooth', .15); },
+  crash: () => { noise(.5, .5, 600); tone(90, .3, 'square', .2, -50); },
+  bump: () => noise(.15, .25, 400),
+  pick: () => { tone(880, .1, 'square', .12); tone(1320, .15, 'square', .12, 0, .08); },
+  fuel: () => { tone(520, .1, 'triangle', .2); tone(780, .2, 'triangle', .2, 0, .1); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .2, 0, i * .13)),
+  lose: () => [392, 330, 262].forEach((f, i) => tone(f, .35, 'sawtooth', .15, 0, i * .18)),
+  tick: () => tone(1000, .05, 'square', .08),
+};
+function setMute(m) { muted = m; if (master) master.gain.value = m ? 0 : .5; $('bMute').textContent = m ? '🔇' : '♪'; try { localStorage.setItem('dustline-mute', m ? '1' : '0'); } catch (e) {} }
+setMute(muted);
+
+// ---------- game state ----------
+let state = 'title', lvl = 0, d = 0, lx = 3.6, lv = 0, v = 0, time = 60, cargo = 100, score = 0, runScore = 0, shake = 0, hornT = 0, crates = 0, yaw = 0, prevState = 'play', finT = 0;
+const keys = {}; const touch = { l: 0, r: 0, g: 0, b: 0 };
+function toast(t, ms = 1600) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, ms); }
+function show(id) { ['title', 'brief', 'pause', 'done'].forEach(k => $(k).classList.toggle('hidden', k !== id)); const play = !id; ['hud', 'prog', 'speed'].forEach(k => $(k).classList.toggle('hidden', !play && id !== 'pause')); }
+
+function applyLook() {
+  const night = !!LV.night, storm = LV.storm || 0;
+  scene.fog.color.setHex(LV.fogC); scene.fog.near = LV.fog[0]; scene.fog.far = LV.fog[1];
+  skyMat.uniforms.bot.value.setHex(LV.fogC); skyMat.uniforms.top.value.setHex(night ? 0x060a20 : storm > .8 ? 0x905030 : storm > 0 ? 0xd8a070 : 0x5a9ad8);
+  groundMat.color.setHex(LV.ground);
+  hemi.intensity = night ? .25 : .9; sun.intensity = night ? .15 : storm > .8 ? .6 : 1.6; sun.color.setHex(night ? 0x8090ff : 0xfff0d0);
+  stars.visible = night; sunDisk.visible = !night && storm < .8; headL.intensity = night ? 60 : storm > .8 ? 25 : 0;
+  sand.visible = storm > 0; sand.material.opacity = .3 + storm * .5; sand.material.color.setHex(night ? 0x9090a0 : 0xf0c890);
+  MAT.refl.color.setHex(night || storm > .5 ? 0xffa040 : 0xff6020);
+  truck.userData.tl.forEach(t => t.material.color.setHex(night || storm > .5 ? 0xff2020 : 0x801010));
+  document.querySelector('meta[name=theme-color]').content = '#' + new THREE.Color(LV.fogC).getHexString();
+}
+
+function loadLevel(i) {
+  lvl = i; LV = LEVELS[i];
+  C = LV.curve.slice(); P = [i * 1.7, i * 2.3];
+  clearWorld(); buildRoad(); buildProps(); buildObs(); applyLook();
+  d = 0; lx = 3.6; lv = 0; v = 0; time = LV.time; cargo = 100; runScore = 0; crates = 0; shake = 0; finT = 0; parts.length = 0;
+  placeTruck(0);
+}
+function brief(i) {
+  loadLevel(i); state = 'brief';
+  $('bTitle').textContent = `Run ${i + 1}: ${LV.name}`; $('bText').textContent = LV.text;
+  $('bGoal').textContent = `${(LV.L / 1000 * 0.62 * 10).toFixed(1)} miles · ${LV.time}s on the clock`;
+  show('brief'); renderOnce();
+}
+function begin() { initAudio(); state = 'play'; show(null); toast(LV.name.toUpperCase(), 1400); sfx.horn(); }
+function togglePause() {
+  if (state === 'play') { state = 'paused'; show('pause'); $('hud').classList.remove('hidden'); if (engG) engG.gain.value = 0; }
+  else if (state === 'paused') { state = 'play'; show(null); }
+}
+window.__autoPause = () => { if (state === 'play') togglePause(); };
+
+function finish(win, why) {
+  if (state !== 'play') return;
+  state = 'done'; if (engG) engG.gain.value = 0;
+  if (win) {
+    const bonus = Math.round(time * 40 + cargo * 15);
+    runScore += bonus; score += runScore;
+    const st = (cargo >= 75 && time >= LV.time * .12 ? 1 : 0) + (cargo >= 40 ? 1 : 0) + 1;
+    save.stars[lvl] = Math.max(save.stars[lvl] || 0, st); save.unlocked = Math.max(save.unlocked, Math.min(10, lvl + 2));
+    save.bestRun[lvl] = Math.max(save.bestRun[lvl] || 0, runScore); save.best = Math.max(save.best, score); persist();
+    $('dTitle').textContent = lvl === 9 ? 'Final Delivery! Rosa is Driver of the Year!' : 'Delivered!';
+    $('dStars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
+    $('dText').textContent = lvl === 9 ? 'The storm breaks over Dustline HQ just as you back the trailer into the bay. The whole crew cheers, and your name goes up on the wall.' : `Cargo ${Math.round(cargo)}% · ${time.toFixed(1)}s to spare · ${crates} gold crates. Bonus +${bonus}`;
+    $('dScore').textContent = `Run ${runScore} · Total ${score} · Best ${save.best}`;
+    $('bNext').classList.toggle('hidden', lvl >= 9); $('bNext').textContent = 'Next Run';
+    sfx.win();
+  } else {
+    save.best = Math.max(save.best, score); persist();
+    $('dTitle').textContent = why === 'time' ? 'Late Delivery!' : 'Cargo Wrecked!';
+    $('dStars').textContent = '☆☆☆';
+    $('dText').textContent = why === 'time' ? 'The depot closed its gates before you arrived. Boost on the straights and grab the jerrycans.' : 'The trailer is a mess of broken crates. Dodge the rocks and give the traffic room.';
+    $('dScore').textContent = `Total ${score} · Best ${save.best}`; $('bNext').classList.add('hidden');
+    sfx.lose(); shake = 1;
+  }
+  setTimeout(() => show('done'), 700);
+}
+
+function placeTruck(dt) {
+  const x = cx(d), t = cxd(d), k = 1 / Math.sqrt(1 + t * t);
+  const wx = x + k * lx, wz = -d + t * k * lx;
+  const ang = Math.atan(t);
+  yaw = lerp(yaw, -ang - lv * .03, dt ? Math.min(1, dt * 8) : 1);
+  truck.position.set(wx, 0, wz); truck.rotation.y = yaw; truck.rotation.z = -lv * .012;
+  const off = Math.abs(lx) > HALF; if (off) truck.position.y = Math.sin(performance.now() / 40) * .08;
+  for (const w of truck.userData.wheels) w.rotation.x -= v * dt * 1.2;
+  // camera
+  const back = 17, h = innerWidth < innerHeight ? 8 : 6.5, cdist = d - back;
+  const camX = cx(cdist) + lx * .7, camZ = -cdist;
+  camera.position.set(camX + (Math.random() - .5) * shake, h + (Math.random() - .5) * shake, camZ);
+  const la = d + 22; camera.lookAt(cx(la) + lx * .5, 1.5, -la);
+  sun.position.set(wx + 30, 60, wz + 20); sun.target.position.set(wx, 0, wz - 10);
+  ground.position.set(wx, 0, wz); groundMat.map.offset.set(wx / 30, -wz / 30);
+  sky.position.copy(camera.position); stars.position.copy(camera.position);
+  sunDisk.position.set(camera.position.x + 200, camera.position.y + 160, camera.position.z - 600);
+}
+function obWorld(o) { const x = cx(o.d), t = cxd(o.d), k = 1 / Math.sqrt(1 + t * t); return [x + k * o.ox, -o.d + t * k * o.ox, Math.atan(t)]; }
+
+function update(dt) {
+  const steer = (keys.ArrowLeft || keys.KeyA || touch.l ? -1 : 0) + (keys.ArrowRight || keys.KeyD || touch.r ? 1 : 0);
+  const gas = keys.ArrowUp || keys.KeyW || touch.g, brake = keys.ArrowDown || keys.KeyS || touch.b;
+  const off = Math.abs(lx) > HALF - .6;
+  let target = gas ? 40 : brake ? 6 : 27; if (off) target = Math.min(target, 14);
+  v += clamp(target - v, -(brake ? 30 : 12) * dt, (gas ? 9 : 6) * dt);
+  // drift patches
+  // steering + curve push
+  lv = lerp(lv, steer * (10 + v * .18), Math.min(1, dt * 5));
+  lx += lv * dt - cxdd(d) * v * v * .35 * dt;
+  lx = clamp(lx, -HALF - 4, HALF + 4);
+  if (Math.abs(lx) >= HALF + 4) { v *= .97; shake = Math.max(shake, .3); }
+  if (off && v > 8) { cargo -= dt * 2.2; if (Math.random() < .3) burst(truck.position.x, .3, truck.position.z + 5, 1, 0xd8a870, 4, .6); shake = Math.max(shake, .15); }
+  d += v * dt; time -= dt;
+  hornT -= dt;
+  if (time < 10 && Math.floor(time + dt) !== Math.floor(time)) sfx.tick();
+  // obstacles
+  const storm = LV.storm || 0;
+  for (const o of obs) {
+    if (o.gone) continue;
+    const rel = o.d - d;
+    if (rel < -30) { if (o.m.visible) o.m.visible = false; continue; }
+    if (rel > 260) { o.m.visible = false; continue; }
+    o.m.visible = true; o.t += dt;
+    if (o.type === 'tumble') { o.ox += o.vx * dt; if (Math.abs(o.ox) > 20) o.vx = -o.vx; o.y = 1 + Math.abs(Math.sin(o.t * 4)) * 1.2; o.m.rotation.x += dt * 4; o.m.rotation.z += o.vx * dt; }
+    else if (o.type === 'car' || o.type === 'onc') { if (!o.hit) o.d += o.vd * dt; if (o.type === 'car' && rel < 60 && rel > 0 && Math.abs(lx - o.ox) < 3 && !o.honk) { o.honk = 1; } }
+    else if (o.type === 'cattle') { if (o.scared) { o.ox += o.vx * dt; if (Math.abs(o.ox) > 30) o.gone = true, o.m.visible = false; } else { o.ox += o.vx * dt * (Math.sin(o.t * .7) > .3 ? 1 : 0); if (Math.abs(o.ox) > 12) o.vx = -o.vx; } if (hornT > 0 && rel > 0 && rel < 70 && !o.scared) { o.scared = 1; o.vx = Math.sign(o.ox || 1) * 12; burst(...obWorld(o).slice(0, 1), 1, -o.d, 6, 0xf0e0c0, 4); } }
+    else if (o.type === 'devil') { o.ox += o.vx * dt; if (Math.abs(o.ox) > 14) o.vx = -o.vx; o.m.rotation.y += dt * 8; const dz = Math.abs(rel), dx = lx - o.ox; if (dz < 10 && Math.abs(dx) < 7) { lx += Math.sign(o.vx) * 9 * dt; cargo -= dt * 3; shake = Math.max(shake, .35); if (Math.random() < .5) burst(truck.position.x, 2, truck.position.z, 2, 0xe0b070, 6, .8); } }
+    else if (o.type === 'fall') { if (rel < 55 && !o.falling) o.falling = true; if (o.falling && o.y > .9) { o.y = Math.max(.9, o.y - dt * 22); if (o.y === .9) { burst(...(() => { const w = obWorld(o); return [w[0], 1, w[1]]; })(), 14, 0xa06040, 9); shake = Math.max(shake, .5); sfx.bump(); } } o.sh.visible = o.falling && o.y > 1; const w = obWorld(o); o.sh.position.set(w[0], .12, w[1]); o.sh.scale.setScalar(1.4 - o.y / 40); }
+    else if (o.pick) { o.m.rotation.y += dt * 2; o.y = 1.4 + Math.sin(o.t * 3) * .3; }
+    const [wx, wz, ang] = obWorld(o);
+    o.m.position.set(wx, o.type === 'drift' ? .05 : (o.y || (o.type === 'rock' ? .6 : 0)), wz);
+    if (o.type === 'car' || o.type === 'onc' || o.type === 'cattle') o.m.rotation.y = -ang + (o.type === 'cattle' ? (o.vx > 0 ? 0 : Math.PI) : 0);
+    if (o.type === 'car' && o.hit) o.m.rotation.y += o.t;
+    // collision: truck occupies d-9..d+?  (cab front at d+7.8, trailer back at d-6.7)
+    const front = d + 7.8, back = d - 6.7;
+    if (o.hit) continue;
+    if (o.type === 'fall' && o.y > 3) continue;
+    const half = o.len / 2;
+    if (o.d + half > back && o.d - half < front && Math.abs(lx - o.ox) < o.w / 2 + 1.35) {
+      if (o.type === 'drift') { v = Math.min(v, 12); if (Math.random() < .5) burst(wx, .5, wz, 3, 0xe8c080, 5, .6); shake = Math.max(shake, .2); continue; }
+      if (o.type === 'devil') continue;
+      o.hit = true;
+      if (o.type === 'fuel') { time += 4; sfx.fuel(); toast('+4s ⛽', 900); burst(wx, 1.5, wz, 16, 0xff5030, 6); o.m.visible = false; o.gone = true; runScore += 50; continue; }
+      if (o.type === 'crate') { runScore += 250; crates++; sfx.pick(); toast('+250 📦', 800); burst(wx, 1.5, wz, 18, 0xffd040, 7); o.m.visible = false; o.gone = true; continue; }
+      cargo -= o.dmg; v *= o.type === 'tumble' ? .9 : .55; shake = Math.max(shake, o.dmg / 30); sfx[o.dmg > 10 ? 'crash' : 'bump']();
+      burst(wx, 1.5, wz, o.dmg > 10 ? 26 : 10, o.type === 'tumble' ? 0xc8a060 : o.type === 'cattle' ? 0xf4ece0 : 0x906040, 10);
+      if (o.type === 'tumble') { o.gone = true; o.m.visible = false; burst(wx, 1, wz, 20, 0xb89058, 6); }
+      else if (o.type === 'cattle') { o.scared = 1; o.vx = Math.sign(o.ox - lx || 1) * 14; o.hit = false; o.d += 4; }
+      else if (o.type === 'car' || o.type === 'onc') { o.ox += Math.sign(o.ox - lx || 1) * 5; }
+      else { o.ox += Math.sign(o.ox - lx || 1) * 3; o.m.rotation.z = 1; }
+      toast(o.type === 'cattle' ? 'MOOO! −' + o.dmg + '%' : '−' + o.dmg + '% cargo', 900);
+      lv = -lv * .5;
+    }
+  }
+  // storm sand
+  if (sand.visible) { const a = sGeo.attributes.position.array, wind = 20 + storm * 30; for (let i = 0; i < SN; i++) { a[i * 3] += wind * dt; a[i * 3 + 2] += v * dt * .9; if (a[i * 3] > 40) a[i * 3] = -40; if (a[i * 3 + 2] > 10) a[i * 3 + 2] = -60; } sGeo.attributes.position.needsUpdate = true; sand.position.copy(truck.position); sand.rotation.y = truck.rotation.y; }
+  // exhaust smoke
+  if (Math.random() < .3 + v / 60) burst(truck.position.x - Math.sin(yaw) * 3, 5.2, truck.position.z - Math.cos(yaw) * 3, 1, LV.night ? 0x556070 : 0x9a8a80, 1.5, .8);
+  // mirage shimmer
+  if (LV.mirage) { camera.fov = (innerWidth < innerHeight ? 78 : 62) + Math.sin(performance.now() / 300) * .6; camera.updateProjectionMatrix(); }
+  shake = Math.max(0, shake - dt * 2);
+  // engine sound
+  if (engG) { engG.gain.value = .12; eng.frequency.value = 38 + v * 2.2; engF.frequency.value = 220 + v * 14 + (gas ? 200 : 0); }
+  placeTruck(dt);
+  if (cargo <= 0) { cargo = 0; finish(false, 'cargo'); }
+  else if (d >= LV.L) finish(true);
+  else if (time <= 0) { time = 0; finish(false, 'time'); }
+}
+function hud() {
+  $('hLvl').textContent = `${lvl + 1} · ${LV.name}`;
+  $('hTime').textContent = '⏱ ' + Math.max(0, time).toFixed(1); $('hTime').style.color = time < 10 ? '#ff7050' : '#fff';
+  $('hScore').textContent = `Score ${score + runScore} · Best ${save.best}`;
+  $('cargo').firstChild.style.width = clamp(cargo, 0, 100) + '%';
+  $('prog').firstChild.style.left = clamp(d / LV.L, 0, 1) * 100 + '%';
+  $('speed').innerHTML = Math.round(v * 2.2) + '<small>MPH</small>';
+}
+function renderOnce() { placeTruck(0); renderer.render(scene, camera); }
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state === 'play') { update(dt); hud(); }
+  else if (state === 'title') { d += dt * 12; if (d > LV.L) d = 0; lx = 3.6 + Math.sin(now / 2000) * 2; v = 20; placeTruck(dt); camera.position.x += Math.sin(now / 4000) * 8; camera.position.y += 3; camera.lookAt(truck.position); }
+  else if (state === 'done' || state === 'brief') { if (state === 'done') { v *= .97; d += v * dt; placeTruck(dt); } }
+  updParts(dt);
+  renderer.render(scene, camera);
+}
+
+// ---------- UI ----------
+function buildLevels() {
+  const el = $('levels'); el.innerHTML = '';
+  LEVELS.forEach((l, i) => { const b = document.createElement('button'); const s = save.stars[i] || 0; b.innerHTML = `${i + 1}<small>${'★'.repeat(s)}${'☆'.repeat(3 - s)}</small><i>${l.name}</i>`; b.disabled = i >= save.unlocked; b.onclick = () => { initAudio(); score = 0; brief(i); }; el.appendChild(b); });
+  $('tBest').textContent = save.best ? `Best total: ${save.best}` : '';
+}
+function toTitle() { state = 'title'; buildLevels(); show('title'); loadLevel(Math.min(save.unlocked - 1, 9)); }
+$('bStart').onclick = () => { initAudio(); score = 0; brief(Math.min(save.unlocked - 1, 9)); };
+$('bGo').onclick = begin;
+$('bResume').onclick = togglePause;
+$('bRestart').onclick = () => brief(lvl);
+$('bMenu').onclick = $('bMenu2').onclick = toTitle;
+$('bNext').onclick = () => brief(Math.min(9, lvl + 1));
+$('bRetry').onclick = () => brief(lvl);
+$('bPause').onclick = () => { if (state === 'play' || state === 'paused') togglePause(); };
+$('bMute').onclick = () => { initAudio(); setMute(!muted); };
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') setMute(!muted);
+  if (e.code === 'Space' && state === 'play' && hornT < -.5) { hornT = 1.2; sfx.horn(); toast('HOOONK! 📯', 600); }
+  if (e.code === 'Enter') { if (state === 'brief') begin(); else if (state === 'title') $('bStart').click(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+const tmap = { tL: 'l', tR: 'r', tG: 'g', tB: 'b' };
+for (const [id, k] of Object.entries(tmap)) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  const up = e => { touch[k] = 0; el.classList.remove('on'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+}
+$('tH').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play' && hornT < -.5) { hornT = 1.2; sfx.horn(); toast('HOOONK! 📯', 600); } });
+addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
+if (mobile) document.body.classList.add('touch');
+// mouse steering on desktop: hold left/right half of the canvas
+renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && state === 'play') { touch[e.clientX < innerWidth / 2 ? 'l' : 'r'] = 1; touch.g = e.clientY < innerHeight * .4 ? 1 : 0; } });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { touch.l = touch.r = 0; touch.g = 0; } });
+
+window.__dust = {
+  get state() { return state; }, get level() { return lvl; }, get d() { return d; }, get L() { return LV.L; }, get cargo() { return cargo; }, get time() { return time; }, get v() { return v; }, get lx() { return lx; },
+  goto(n) { score = 0; initAudio(); brief(clamp(n, 0, 9)); begin(); }, start() { $('bStart').click(); begin(); },
+  teleport(nd) { d = nd; }, finish() { d = LV.L + 1; }, unlockAll() { save.unlocked = 10; persist(); buildLevels(); },
+  set time(t) { time = t; }, set cargo(c) { cargo = c; },
+};
+toTitle();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
